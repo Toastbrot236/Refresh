@@ -170,7 +170,7 @@ public partial class GameDatabaseContext // Statistics
         level.Statistics.PhotoInLevelCount = this.GetTotalPhotosInLevel(level);
         level.Statistics.PhotoByPublisherCount = this.GetTotalPhotosInLevelByUser(level, level.Publisher);
         level.Statistics.ParentPlaylistCount = this.GetTotalPlaylistsContainingLevel(level);
-        level.Statistics.Tags = this.GetTagsForLevel(level);
+        level.Statistics.Tags = this.GetTagsForLevel(level).ToList();
         this.RecalculateLevelRatingStatisticsInternal(level);
         this.RecalculateLevelRecurringLabels(level);
 

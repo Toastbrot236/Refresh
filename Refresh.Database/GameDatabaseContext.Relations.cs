@@ -766,6 +766,11 @@ public partial class GameDatabaseContext // Relations
                 Timestamp = this._time.Now,
             });
         });
+
+        this.WriteEnsuringStatistics(level, () =>
+        {
+            level.Statistics!.Tags = this.GetTagsForLevel(level).ToList();
+        });
     }
 
     public IQueryable<Tag> GetTagsForLevel(GameLevel level)
