@@ -154,7 +154,7 @@ public class GameLevelResponse : GameMinimalLevelResponse, IDataConvertableFrom<
                 });
             }
 
-            response.SkillRewards = dataContext.Database.GetSkillRewardsForLevel(old).ToList();
+            response.SkillRewards = old.SkillRewards;
         }
         
         return response;

@@ -1064,6 +1064,14 @@ public class PublishEndpointsTests : GameServerTest
                     Title = "do the stuff",
                     Enabled = true,
                 },
+                new()
+                {
+                    ConditionType = GameSkillRewardCondition.Time,
+                    RequiredAmount = 36,
+                    Id = 2,
+                    Title = "run",
+                    Enabled = false,
+                },
             },
         };
 
@@ -1079,15 +1087,15 @@ public class PublishEndpointsTests : GameServerTest
         Assert.That(resp, Is.Not.Null);
         Assert.That(resp.Description, Has.Length.EqualTo(UgcLimits.DescriptionLimit));
         
-        Assert.That(resp.SkillRewards, Has.Count.EqualTo(1));
+        Assert.That(resp.SkillRewards, Has.Count.EqualTo(2));
         Assert.That(resp.SkillRewards.First().Title, Is.EqualTo("do the stuff"));
         
         context.Database.Refresh();
         GameLevel? dbLevel = context.Database.GetLevelById(resp.LevelId);
         Assert.That(dbLevel, Is.Not.Null);
 
-        IEnumerable<GameSkillReward> rewards = context.Database.GetSkillRewardsForLevel(dbLevel!);
-        Assert.That(rewards, Is.Not.Empty);
+        Assert.That(dbLevel.SkillRewards.Count, Is.EqualTo(2));
+        Assert.That(context.Database.GetSkillRewardsForLevel(dbLevel!).Count, Is.EqualTo(2));
     }
     
     [Test]

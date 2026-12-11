@@ -83,7 +83,7 @@ public class ApiGameLevelResponse : IApiResponse, IDataConvertableFrom<ApiGameLe
             MaxPlayers = level.MaxPlayers,
             EnforceMinMaxPlayers = level.EnforceMinMaxPlayers,
             SameScreenGame = level.SameScreenGame,
-            SkillRewards = ApiGameSkillRewardResponse.FromOldList(dataContext.Database.GetSkillRewardsForLevel(level), dataContext),
+            SkillRewards = ApiGameSkillRewardResponse.FromOldList(level.SkillRewards, dataContext),
             YayRatings = level.Statistics.YayCount,
             BooRatings = level.Statistics.BooCount,
             Hearts = level.Statistics.FavouriteCount,

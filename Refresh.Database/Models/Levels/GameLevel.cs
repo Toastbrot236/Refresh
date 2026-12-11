@@ -69,6 +69,11 @@ public partial class GameLevel : ISequentialId
     public bool IsSubLevel { get; set; }
     public bool IsCopyable { get; set; }
     public bool RequiresMoveController { get; set; }
+
+    /// <summary>
+    /// Initialized using Include()
+    /// </summary>
+    public List<GameSkillReward> SkillRewards { get; set; } = [];
     
     /// <summary>
     /// The score, used for Cool Levels.

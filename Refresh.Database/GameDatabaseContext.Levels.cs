@@ -26,7 +26,8 @@ public partial class GameDatabaseContext // Levels
         .Include(s => s.Level)
         .Include(s => s.Level.Statistics)
         .Include(s => s.Level.Publisher)
-        .Include(s => s.Level.Publisher!.Statistics);
+        .Include(s => s.Level.Publisher!.Statistics)
+        .Include(s => s.Level.SkillRewards.OrderBy(r => r.Id));
     
     public GameLevel AddLevel(ISerializedPublishLevel createInfo, TokenGame game, GameUser publisher)
     {
@@ -609,7 +610,9 @@ public partial class GameDatabaseContext // Levels
 
     public IEnumerable<GameSkillReward> GetSkillRewardsForLevel(GameLevel level)
     {
-        return this.GameSkillRewards.Where(r => r.LevelId == level.LevelId);
+        return this.GameSkillRewards
+            .Where(r => r.LevelId == level.LevelId)
+            .OrderBy(r => r.Id);
     }
 
     public List<GameSkillReward> UpdateSkillRewardsForLevel(GameLevel level, IEnumerable<GameSkillReward> rewards)
