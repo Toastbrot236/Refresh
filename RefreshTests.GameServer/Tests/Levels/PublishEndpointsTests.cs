@@ -1094,7 +1094,7 @@ public class PublishEndpointsTests : GameServerTest
         GameLevel? dbLevel = context.Database.GetLevelById(resp.LevelId);
         Assert.That(dbLevel, Is.Not.Null);
 
-        Assert.That(dbLevel.SkillRewards.Count, Is.EqualTo(2));
+        Assert.That(dbLevel!.SkillRewards.Count, Is.EqualTo(2));
         Assert.That(context.Database.GetSkillRewardsForLevel(dbLevel!).Count, Is.EqualTo(2));
     }
     

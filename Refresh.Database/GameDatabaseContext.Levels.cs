@@ -20,14 +20,14 @@ public partial class GameDatabaseContext // Levels
     private IQueryable<GameLevel> GameLevelsIncluded => this.GameLevels
         .Include(l => l.Statistics)
         .Include(l => l.Publisher)
-        .Include(l => l.Publisher!.Statistics);
+        .Include(l => l.Publisher!.Statistics)
+        .Include(l => l.SkillRewards.OrderBy(r => r.Id));
 
     private IQueryable<GameSkillReward> SkillRewardsIncluded => this.GameSkillRewards
         .Include(s => s.Level)
         .Include(s => s.Level.Statistics)
         .Include(s => s.Level.Publisher)
-        .Include(s => s.Level.Publisher!.Statistics)
-        .Include(s => s.Level.SkillRewards.OrderBy(r => r.Id));
+        .Include(s => s.Level.Publisher!.Statistics);
     
     public GameLevel AddLevel(ISerializedPublishLevel createInfo, TokenGame game, GameUser publisher)
     {
@@ -617,7 +617,7 @@ public partial class GameDatabaseContext // Levels
 
     public List<GameSkillReward> UpdateSkillRewardsForLevel(GameLevel level, IEnumerable<GameSkillReward> rewards)
     {
-        this.GameSkillRewards.RemoveRange(this.GetSkillRewardsForLevel(level));
+        this.GameSkillRewards.RemoveRange(r => r.LevelId == level.LevelId);
         List<GameSkillReward> ret = [];
         
         this.Write(() =>
