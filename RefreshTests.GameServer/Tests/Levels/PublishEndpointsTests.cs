@@ -1097,6 +1097,67 @@ public class PublishEndpointsTests : GameServerTest
         Assert.That(dbLevel!.SkillRewards.Count, Is.EqualTo(2));
         Assert.That(context.Database.GetSkillRewardsForLevel(dbLevel!).Count, Is.EqualTo(2));
     }
+
+    [Test]
+    public void CannotPublishLevelWithDuplicateSkillRewardIds()
+    {
+        using TestContext context = this.GetServer();
+        GameUser user = context.CreateUser();
+
+        using HttpClient client = context.GetAuthenticatedClient(TokenType.Game, TokenGame.LittleBigPlanetVita, TokenPlatform.Vita, user);
+
+        GameLevelRequest level = new()
+        {
+            LevelId = 0,
+            IsAdventure = false,
+            Title = "Normal Title!",
+            IconHash = "g0",
+            Description = "Normal description!",
+            Location = new GameLocation(),
+            RootResource = TEST_ASSET_HASH,
+            SkillRewards = new List<GameSkillReward>()
+            {
+                new()
+                {
+                    ConditionType = GameSkillRewardCondition.Lives,
+                    RequiredAmount = 3,
+                    Id = 1,
+                    Title = "One",
+                    Enabled = true,
+                },
+                new()
+                {
+                    ConditionType = GameSkillRewardCondition.Time,
+                    RequiredAmount = 24,
+                    Id = 1,
+                    Title = "Two",
+                    Enabled = true,
+                },
+                new()
+                {
+                    ConditionType = GameSkillRewardCondition.Score,
+                    RequiredAmount = 3,
+                    Id = 1,
+                    Title = "Three!!",
+                    Enabled = true,
+                },
+            },
+        };
+
+        HttpResponseMessage message = client.PostAsync("/lbp/startPublish", new StringContent(level.AsXML())).Result;
+        Assert.That(message.StatusCode, Is.EqualTo(BadRequest));
+
+        message = client.PostAsync($"/lbp/upload/{TEST_ASSET_HASH}", new ReadOnlyMemoryContent("LVLb"u8.ToArray())).Result;
+        Assert.That(message.StatusCode, Is.EqualTo(OK));
+        
+        message = client.PostAsync("/lbp/publish", new StringContent(level.AsXML())).Result;
+        Assert.That(message.StatusCode, Is.EqualTo(BadRequest));
+        
+        context.Database.Refresh();
+        
+        // Ensure the level doesn't exist
+        Assert.That(context.Database.GetTotalLevelCount(), Is.Zero);
+    }
     
     [Test]
     public void ReuploadStatusPreserved()

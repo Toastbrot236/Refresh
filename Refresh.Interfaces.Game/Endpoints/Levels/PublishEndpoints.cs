@@ -46,7 +46,7 @@ public class PublishEndpoints : EndpointGroup
             
         if (body.MaxPlayers is > 4 or < 0 || body.MinPlayers is > 4 or < 0)
         {
-            dataContext.Database.AddPublishFailNotification("Your player number restrictions were invalid.", body.Title, dataContext.User!);
+            dataContext.Database.AddPublishFailNotification("Your minimum or maximum player limit was invalid.", body.Title, dataContext.User!);
             return BadRequest;
         }
 
@@ -65,6 +65,13 @@ public class PublishEndpoints : EndpointGroup
         if (!body.IsAdventure && body.Slots != null && body.Slots.Length > 0)
         {
             dataContext.Database.AddPublishFailNotification("Only adventures may include inner levels.", body.Title, dataContext.User!);
+            return BadRequest;
+        }
+        
+        // Don't allow skill rewards with duplicate IDs
+        if (body.SkillRewards.Count > body.SkillRewards.DistinctBy(r => r.Id).Count())
+        {
+            dataContext.Database.AddPublishFailNotification("Your level may not have skill rewards with duplicate IDs.", body.Title, dataContext.User!);
             return BadRequest;
         }
 
