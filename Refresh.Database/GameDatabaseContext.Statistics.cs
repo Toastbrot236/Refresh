@@ -88,7 +88,7 @@ public partial class GameDatabaseContext // Statistics
     }
     
     #region Levels
-    internal const int LevelStatisticsVersion = 4;
+    internal const int LevelStatisticsVersion = 5;
     
     public IEnumerable<GameLevel> GetLevelsWithStatisticsNeedingUpdates()
     {
@@ -170,6 +170,7 @@ public partial class GameDatabaseContext // Statistics
         level.Statistics.PhotoInLevelCount = this.GetTotalPhotosInLevel(level);
         level.Statistics.PhotoByPublisherCount = this.GetTotalPhotosInLevelByUser(level, level.Publisher);
         level.Statistics.ParentPlaylistCount = this.GetTotalPlaylistsContainingLevel(level);
+        level.Statistics.Tags = this.GetTagsForLevel(level);
         this.RecalculateLevelRatingStatisticsInternal(level);
         this.RecalculateLevelRecurringLabels(level);
 

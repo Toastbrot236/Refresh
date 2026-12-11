@@ -29,4 +29,5 @@ public class GameLevelStatistics
     public int Karma { get; set; }
 
     public List<Label> RecurringLabels { get; set; } = [];
+    public List<Tag> Tags { get; set; } = [];
 }

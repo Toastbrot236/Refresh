@@ -101,7 +101,7 @@ public class ApiGameLevelResponse : IApiResponse, IDataConvertableFrom<ApiGameLe
             PhotosTaken = level.Statistics.PhotoInLevelCount,
             LevelComments = level.Statistics.CommentCount,
             Reviews = level.Statistics.ReviewCount,
-            Tags = dataContext.Database.GetTagsForLevel(level),
+            Tags = level.Statistics.Tags,
             IsModded = level.IsModded,
             OwnRelations = ApiGameLevelOwnRelationsResponse.FromOld(level, dataContext),
         };
