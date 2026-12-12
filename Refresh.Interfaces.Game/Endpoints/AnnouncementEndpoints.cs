@@ -8,6 +8,7 @@ using Bunkum.Listener.Protocol;
 using Refresh.Common.Time;
 using Refresh.Core.Authentication.Permission;
 using Refresh.Core.Configuration;
+using Refresh.Core.Helpers;
 using Refresh.Core.RateLimits.EndpointRateLimiting;
 using Refresh.Core.Services;
 using Refresh.Core.Types.Matching;
@@ -44,11 +45,12 @@ public class AnnouncementEndpoints : EndpointGroup
 
     private static bool AnnounceGetAnnouncements(StringBuilder output, GameDatabaseContext database)
     {
-        IEnumerable<GameAnnouncement> announcements = database.GetAnnouncements().ToList();
+        List<GameAnnouncement> announcements = database.GetAnnouncements().ToList();
+
         foreach (GameAnnouncement announcement in announcements)
-            output.Append($"{announcement.Title}: {announcement.Text}\n\n");
+            output.AppendLine($"{announcement.Title}: {announcement.Text}\n");
         
-        return announcements.Any();
+        return announcements.Count > 0;
     }
     
     private static bool AnnounceGetContest(StringBuilder output, Token token, GameDatabaseContext database, GameServerConfig config)
@@ -75,17 +77,17 @@ public class AnnouncementEndpoints : EndpointGroup
         return true;
     }
     
-    private static bool AnnounceGetContest(StringBuilder output, Token token, GameUser user, GameDatabaseContext database, GameServerConfig config, IDateTimeProvider timeProvider)
+    private static bool AnnounceGetPermissions(StringBuilder output, Token token, GameUser user, GameDatabaseContext database, GameServerConfig config, IDateTimeProvider timeProvider)
     {
-        InformationHelper.AppendAccountStateInfo(output, database, user, token, config, timeProvider, false);
+        InformationHelper.AppendPermissionInfo(output, database, user, token, config, timeProvider, false);
         return true;
     }
 
     private static void AnnounceCreateDivider(StringBuilder output)
     {
-        output.Append("");
+        output.AppendLine("");
         output.AppendLine(new string('=', 35)); // Should be enough
-        output.Append("");
+        output.AppendLine("");
     }
 
     [GameEndpoint("announce")]
@@ -97,13 +99,13 @@ public class AnnouncementEndpoints : EndpointGroup
         // ReSharper disable once JoinDeclarationAndInitializer (makes it easier to follow)
         StringBuilder output = new();
 
-        bool accountStateAppended = AnnounceGetAccountState(output, database);
+        bool accountStateAppended = AnnounceGetPermissions(output, token, user, database, config, timeProvider);
         if (accountStateAppended) AnnounceCreateDivider(output);
         
-        bool announcementsAppended = AnnounceGetAnnouncements(output, database)
+        bool announcementsAppended = AnnounceGetAnnouncements(output, database);
         if (announcementsAppended) AnnounceCreateDivider(output);
 
-        bool contestsAppended = AnnounceGetContest(output, token, database, config)
+        bool contestsAppended = AnnounceGetContest(output, token, database, config);
         if (contestsAppended) AnnounceCreateDivider(output);
 
         // All games except PSP support real-time notifications.
@@ -112,25 +114,23 @@ public class AnnouncementEndpoints : EndpointGroup
         bool notificationsAppended = false;
         if (token.TokenGame == TokenGame.LittleBigPlanetPSP)
         {
-            notificationsAppended = AnnounceGetNotifications(output, token, database, config);
+            notificationsAppended = AnnounceGetNotifications(output, database, user, config);
             if (notificationsAppended) AnnounceCreateDivider(output);
         }
 
-        output.Append("You've made it to the end! Thanks for reading!"),
+        output.Append("You've made it to the end! Thanks for reading!");
 
         // Now create our table of contents
-        StringBuilder final = new();
-        final.Append("TABLE OF CONTENTS:");
-        if (accountStateAppended) final.Append("- Your account permissions and settings");
-        if (announcementsAppended) final.Append("- Announcements");
-        if (contestsAppended) final.Append("- Current Contests");
-        if (notificationsAppended) final.Append("- Your Notifications");
+        StringBuilder table = new();
+        table.AppendLine("TABLE OF CONTENTS:");
+        if (accountStateAppended) table.AppendLine("- Your current permissions");
+        if (announcementsAppended) table.AppendLine("- Announcements");
+        if (contestsAppended) table.AppendLine("- Current Contests");
+        if (notificationsAppended) table.AppendLine("- Your Notifications");
 
-        AnnounceCreateDivider(final);
-
-        final.Append(output);
+        AnnounceCreateDivider(table);
         
-        return final.ToString();
+        return $"{table.ToString()}{output.ToString()}";
     }
 
     [GameEndpoint("notification", ContentType.Xml)]

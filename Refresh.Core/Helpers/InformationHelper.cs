@@ -12,7 +12,7 @@ namespace Refresh.Core.Helpers;
 
 public abstract class InformationHelper
 {
-    public static void AppendAccountStateInfo(StringBuilder builder, GameDatabaseContext database, GameUser user, Token? token, GameServerConfig config,
+    public static void AppendPermissionInfo(StringBuilder builder, GameDatabaseContext database, GameUser user, Token? token, GameServerConfig config,
         IDateTimeProvider timeProvider, bool useMarkup)
     {
         DateTimeOffset now = timeProvider.Now;
@@ -22,13 +22,23 @@ public abstract class InformationHelper
             builder.AppendLine($"- You are signed in as {user.Username} via {token.TokenGame} on {token.TokenPlatform}.");
         }
         
-        builder.AppendLine($"- Your user role is currently '{Emphasize(user.Role.ToString(), useMarkup)}'; some of your perms depend on it!");
+        // No need to show that they're restricted, we already explain below anyway
+        if (user.Role > GameUserRole.Restricted)
+        {
+            builder.AppendLine($"   • Your user role is currently '{Emphasize(user.Role.ToString(), useMarkup)}'; some of your perms depend on it!");
+        }
 
         if (user.Role == GameUserRole.Restricted)
         {
             builder.AppendLine($"- Your account is {Emphasize("FULLY RESTRICTED", useMarkup)}, so you may not upload any content or use dive-in!");
             builder.AppendLine($"   • Reason: {user.BanReason ?? "No reason given."}");
-            builder.AppendLine($"   • Expires in: ~{(user.BanExpiryDate! - now).Value.Days} days");
+
+            // Should never happen, but just in case
+            if (user.BanExpiryDate != null)
+            {
+                builder.AppendLine($"   • Expires in: ~{(user.BanExpiryDate - now).Value.Days} days");
+            }
+            
         }
         else if (!user.EmailAddressVerified)
         {
@@ -55,7 +65,7 @@ public abstract class InformationHelper
         }
 
         // Restricted or lower may not do any of these anyway, so don't bother.
-        if (user.Role > GameUserRole.Restricted)
+        if (user.Role > GameUserRole.Restricted && user.EmailAddressVerified)
         {
             RolePermissions rolePerms = user.GetRolePermissionsForUser(config);
 
@@ -63,25 +73,27 @@ public abstract class InformationHelper
             {
                 builder.AppendLine($"- You are currently under {Emphasize("READ-ONLY MODE", useMarkup)} due to your user role ({Emphasize(user.Role.ToString(), useMarkup)}), so you won't be able to {Emphasize("upload or heart any content", useMarkup)}!");
             }
-
-            int takenAssetQuotaKB = user.FilesizeQuotaUsage / 1024;
-            int allowedAssetQuotaKB = rolePerms.UserFilesizeQuota / 1024;
-            int freeAssetQuotaKB = allowedAssetQuotaKB - takenAssetQuotaKB;
-            builder.AppendLine($"- You have uploaded {Emphasize($"{takenAssetQuotaKB} / {allowedAssetQuotaKB} KB", useMarkup)} worth of assets, you have {Emphasize($"{freeAssetQuotaKB} KB", useMarkup)} left!");
-
-            if (rolePerms.BlockedAssetFlags.Media)
+            else
             {
-                builder.AppendLine($"   • You may not upload {Emphasize("Media assets", useMarkup)} (e.g. images, sound) due to your user role ({Emphasize(user.Role.ToString(), useMarkup)})!");
-            }
+                int takenAssetQuotaKB = user.FilesizeQuotaUsage / 1024;
+                int allowedAssetQuotaKB = rolePerms.UserFilesizeQuota / 1024;
+                int freeAssetQuotaKB = allowedAssetQuotaKB - takenAssetQuotaKB;
+                builder.AppendLine($"- You have uploaded {Emphasize($"{takenAssetQuotaKB} / {allowedAssetQuotaKB} KB", useMarkup)} worth of assets, you have {Emphasize($"{freeAssetQuotaKB} KB", useMarkup)} left!");
 
-            if (rolePerms.BlockedAssetFlags.Modded)
-            {
-                builder.AppendLine($"   • You may not upload {Emphasize("Modded assets", useMarkup)} (e.g. models, animations) due to your user role ({Emphasize(user.Role.ToString(), useMarkup)})!");
-            }
+                if (rolePerms.BlockedAssetFlags.Media)
+                {
+                    builder.AppendLine($"   • You may not upload {Emphasize("Media assets", useMarkup)} (e.g. images, sound) due to your user role ({Emphasize(user.Role.ToString(), useMarkup)})!");
+                }
 
-            AppendEntityLimitInfo(builder, database, now, user, rolePerms.LevelUploadRateLimit, GameDatabaseEntity.Level, "level", useMarkup);
-            AppendEntityLimitInfo(builder, database, now, user, rolePerms.PhotoUploadRateLimit, GameDatabaseEntity.Photo, "photo", useMarkup);
-            AppendEntityLimitInfo(builder, database, now, user, rolePerms.PlaylistUploadRateLimit, GameDatabaseEntity.Playlist, "playlist", useMarkup);
+                if (rolePerms.BlockedAssetFlags.Modded)
+                {
+                    builder.AppendLine($"   • You may not upload {Emphasize("Modded assets", useMarkup)} (e.g. models, animations) due to your user role ({Emphasize(user.Role.ToString(), useMarkup)})!");
+                }
+
+                AppendEntityLimitInfo(builder, database, now, user, rolePerms.LevelUploadRateLimit, GameDatabaseEntity.Level, "level", useMarkup);
+                AppendEntityLimitInfo(builder, database, now, user, rolePerms.PhotoUploadRateLimit, GameDatabaseEntity.Photo, "photo", useMarkup);
+                AppendEntityLimitInfo(builder, database, now, user, rolePerms.PlaylistUploadRateLimit, GameDatabaseEntity.Playlist, "playlist", useMarkup);
+            }
 
             // PermitShowingOnlineUsers being false prevents dive-in from working, because it currently causes us to not track any rooms.
             if (!config.PermitShowingOnlineUsers || !config.EnableDiveIn)
@@ -118,6 +130,11 @@ public abstract class InformationHelper
 
             builder.AppendLine($"   • This limit will expire in ~{Emphasize($"{remainingTime.Hours} hour(s) and {remainingTime.Minutes} minute(s).", useMarkup)}");
         }
+    }
+
+    public static void AppendSettings(StringBuilder builder, GameUser user, bool useMarkup)
+    {
+        // TODO
     }
 
     public static string Emphasize(string text, bool useMarkup)
