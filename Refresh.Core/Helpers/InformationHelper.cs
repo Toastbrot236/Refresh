@@ -1,20 +1,25 @@
-using System.Diagnostics;
-using Bunkum.Core;
-using NotEnoughLogs;
+using System.Text;
+using Refresh.Common.Time;
 using Refresh.Common.Verification;
-using Refresh.Core.Types.Assets.Validation;
+using Refresh.Core.Configuration;
+using Refresh.Database;
+using Refresh.Database.Models;
 using Refresh.Database.Models.Assets;
 using Refresh.Database.Models.Authentication;
+using Refresh.Database.Models.Users;
 
 namespace Refresh.Core.Helpers;
 
-public abstract class ResourceValidationHelper
+public abstract class InformationHelper
 {
-    public static void AppendAccountStateInfo(StringBuilder builder, GameDatabaseContext database, GameUser user, Token? token, GameServerConfig config, bool useMarkup)
+    public static void AppendAccountStateInfo(StringBuilder builder, GameDatabaseContext database, GameUser user, Token? token, GameServerConfig config,
+        IDateTimeProvider timeProvider, bool useMarkup)
     {
+        DateTimeOffset now = timeProvider.Now;
+
         if (token != null)
         {
-            builder.AppendLine($"- You are signed in as {user.Username} via {config.TokenGame} on {config.TokenPlatform}.");
+            builder.AppendLine($"- You are signed in as {user.Username} via {token.TokenGame} on {token.TokenPlatform}.");
         }
         
         builder.AppendLine($"- Your user role is currently '{Emphasize(user.Role.ToString(), useMarkup)}'; some of your perms depend on it!");
@@ -34,7 +39,7 @@ public abstract class ResourceValidationHelper
         {
             builder.AppendLine($"- You are considered a {Emphasize("New User", useMarkup)}, so you will have to achieve {Emphasize("the following criteria", useMarkup)} to be automatically upgraded to regular user (might get you more perms):");
             int criteriaLeft = 0;
-            int existanceHours = (now - user.JoinDate).Value.Hours;
+            int existanceHours = (now - user.JoinDate).Hours;
 
             if (existanceHours < config.HoursUntilNewAccountNoLongerNew)
             {
@@ -59,46 +64,48 @@ public abstract class ResourceValidationHelper
                 builder.AppendLine($"- You are currently under {Emphasize("READ-ONLY MODE", useMarkup)} due to your user role ({Emphasize(user.Role.ToString(), useMarkup)}), so you won't be able to {Emphasize("upload or heart any content", useMarkup)}!");
             }
 
-            // PermitShowingOnlineUsers being false prevents dive-in from working, because it currently causes us to not track any rooms.
-            if (!config.PermitShowingOnlineUsers || !config.EnableDiveIn)
-            {
-                builder.AppendLine($"- Dive-in is currently {Emphasize("disabled server-wide", useMarkup)}, you won't be able to use it!");
-            }
-
             int takenAssetQuotaKB = user.FilesizeQuotaUsage / 1024;
             int allowedAssetQuotaKB = rolePerms.UserFilesizeQuota / 1024;
             int freeAssetQuotaKB = allowedAssetQuotaKB - takenAssetQuotaKB;
             builder.AppendLine($"- You have uploaded {Emphasize($"{takenAssetQuotaKB} / {allowedAssetQuotaKB} KB", useMarkup)} worth of assets, you have {Emphasize($"{freeAssetQuotaKB} KB", useMarkup)} left!");
 
-            if (rolePerms.BlockedAssetFlags & AssetFlags.Media != 0)
+            if (rolePerms.BlockedAssetFlags.Media)
             {
                 builder.AppendLine($"   • You may not upload {Emphasize("Media assets", useMarkup)} (e.g. images, sound) due to your user role ({Emphasize(user.Role.ToString(), useMarkup)})!");
             }
 
-            else if (rolePerms.BlockedAssetFlags & AssetFlags.Media != 0)
+            if (rolePerms.BlockedAssetFlags.Modded)
             {
                 builder.AppendLine($"   • You may not upload {Emphasize("Modded assets", useMarkup)} (e.g. models, animations) due to your user role ({Emphasize(user.Role.ToString(), useMarkup)})!");
             }
 
-            this.AppendEntityLimitInfo(builder, database, user, config.LevelUploadRateLimit, GameDatabaseEntity.Level, "level");
-            this.AppendEntityLimitInfo(builder, database, user, config.PhotoUploadRateLimit, GameDatabaseEntity.Photo, "photo");
-            this.AppendEntityLimitInfo(builder, database, user, config.PlaylistUploadRateLimit, GameDatabaseEntity.Playlist, "playlist");
+            AppendEntityLimitInfo(builder, database, now, user, rolePerms.LevelUploadRateLimit, GameDatabaseEntity.Level, "level", useMarkup);
+            AppendEntityLimitInfo(builder, database, now, user, rolePerms.PhotoUploadRateLimit, GameDatabaseEntity.Photo, "photo", useMarkup);
+            AppendEntityLimitInfo(builder, database, now, user, rolePerms.PlaylistUploadRateLimit, GameDatabaseEntity.Playlist, "playlist", useMarkup);
+
+            // PermitShowingOnlineUsers being false prevents dive-in from working, because it currently causes us to not track any rooms.
+            if (!config.PermitShowingOnlineUsers || !config.EnableDiveIn)
+            {
+                builder.AppendLine($"- Dive-in is currently {Emphasize("disabled server-wide", useMarkup)}, you won't be able to use it!");
+            }
         }
     }
 
-    public static void AppendEntityLimitInfo(StringBuilder builder, GameDatabaseContext context, GameUser user,
-        EntityUploadRateLimitProperties config, GameDatabaseEntity entityType, string entityName)
+    public static void AppendEntityLimitInfo(StringBuilder builder, GameDatabaseContext database, DateTimeOffset now, GameUser user,
+        EntityUploadRateLimitProperties config, GameDatabaseEntity entityType, string entityName, bool useMarkup)
     {
         if (config.Enabled) return;
 
-        EntityRateLimit? currentLimit = database.GetUploadRateLimit(user, entityType);
+        EntityUploadRateLimit? currentLimit = database.GetUploadRateLimit(user, entityType);
+        
         if (currentLimit == null)
         {
-            builder.AppendLine($"- You may upload up to {Emphasize($"{config.LevelUploadRateLimit.UploadQuota} new {entityName}s", useMarkup)} every {Emphasize($"{config.LevelUploadRateLimit.TimeSpanHours} hour(s)", useMarkup)}.");
+            builder.AppendLine($"- You may upload up to {Emphasize($"{config.UploadQuota} new {entityName}s", useMarkup)} every {Emphasize($"{config.TimeSpanHours} hour(s)", useMarkup)}.");
         }
         else
         {
-            int quotaLeft = config.LevelUploadRateLimit.UploadQuota - currentLimit.UploadCount;
+            int quotaLeft = config.UploadQuota - currentLimit.UploadCount;
+            TimeSpan remainingTime = currentLimit.ExpiryDate - now;
 
             if (quotaLeft > 0)
             {
@@ -109,14 +116,14 @@ public abstract class ResourceValidationHelper
                 builder.AppendLine($"- You have reached your {entityName} limit! You may {Emphasize($"no longer upload new {entityName}s", useMarkup)} until your limit expires!");
             }
 
-            builder.AppendLine($"   • This limit will expire in ~{Emphasize($"{currentLimit.Value.Hours} hour(s) and {currentLimit.Value.Minutes} minute(s).")}");
+            builder.AppendLine($"   • This limit will expire in ~{Emphasize($"{remainingTime.Hours} hour(s) and {remainingTime.Minutes} minute(s).", useMarkup)}");
         }
     }
 
     public static string Emphasize(string text, bool useMarkup)
     {
         return useMarkup 
-            ? $"<em>{text}</em>";
+            ? $"<em>{text}</em>"
             : text;
     }
 }
