@@ -106,7 +106,7 @@ public abstract class InformationHelper
     public static void AppendEntityLimitInfo(StringBuilder builder, GameDatabaseContext database, DateTimeOffset now, GameUser user,
         EntityUploadRateLimitProperties config, GameDatabaseEntity entityType, string entityName, bool useMarkup)
     {
-        if (config.Enabled) return;
+        if (!config.Enabled) return;
 
         EntityUploadRateLimit? currentLimit = database.GetUploadRateLimit(user, entityType);
         
