@@ -74,6 +74,19 @@ public class AnnouncementEndpoints : EndpointGroup
         
         return true;
     }
+    
+    private static bool AnnounceGetContest(StringBuilder output, Token token, GameUser user, GameDatabaseContext database, GameServerConfig config, IDateTimeProvider timeProvider)
+    {
+        InformationHelper.AppendAccountStateInfo(output, database, user, token, config, timeProvider, false);
+        return true;
+    }
+
+    private static void AnnounceCreateDivider(StringBuilder output)
+    {
+        output.Append("");
+        output.AppendLine(new string('=', 35)); // Should be enough
+        output.Append("");
+    }
 
     [GameEndpoint("announce")]
     [MinimumRole(GameUserRole.Restricted)]
@@ -81,49 +94,43 @@ public class AnnouncementEndpoints : EndpointGroup
     [EndpointRateLimit(EndpointBucketId.GameGetListOfAnnouncements)]
     public string Announce(RequestContext context, GameServerConfig config, GameUser user, GameDatabaseContext database, Token token, IDateTimeProvider timeProvider)
     {
-        if (user.Role == GameUserRole.Restricted)
-        {
-            return $"""
-                   Your account is currently in restricted mode.
-                   
-                   Reason: {user.BanReason ?? "No reason given."}
-                   Remaining: ~{(user.BanExpiryDate! - timeProvider.Now).Value.Days} days
-                   
-                   You can still play, but you won't be able to publish levels, post comments, or otherwise interact with the community.
-                   For more information, please contact an administrator.
-                   """;
-        }
-
-        if (!user.EmailAddressVerified)
-        {
-            return $"Your account doesn't have a verified email address. If this is a new account, there should be a verification code in your inbox.\n\n" +
-                   
-                   $"You can still play online without a verified email address if you wish, " +
-                   $"but you might miss out on 'share' features like level uploading, and you will not be able to dive in.\n\n" +
-                   
-                   $"If you didn't receive it, try checking your spam folder. You can also opt to resend the code on the website.\n\n" +
-                   
-                   $"For more information, sign into the site at {config.WebExternalUrl}.";
-        }
-        
         // ReSharper disable once JoinDeclarationAndInitializer (makes it easier to follow)
-        bool appended;
         StringBuilder output = new();
+
+        bool accountStateAppended = AnnounceGetAccountState(output, database);
+        if (accountStateAppended) AnnounceCreateDivider(output);
         
-        appended = AnnounceGetAnnouncements(output, database);
-        
-        if (appended) output.Append('\n');
-        appended = AnnounceGetContest(output, token, database, config);
-        
+        bool announcementsAppended = AnnounceGetAnnouncements(output, database)
+        if (announcementsAppended) AnnounceCreateDivider(output);
+
+        bool contestsAppended = AnnounceGetContest(output, token, database, config)
+        if (contestsAppended) AnnounceCreateDivider(output);
+
         // All games except PSP support real-time notifications.
         // If we're playing on PSP, check for notifications.
+
+        bool notificationsAppended = false;
         if (token.TokenGame == TokenGame.LittleBigPlanetPSP)
         {
-            if (appended) output.Append('\n');
-            appended = AnnounceGetNotifications(output, database, user, config);
+            notificationsAppended = AnnounceGetNotifications(output, token, database, config);
+            if (notificationsAppended) AnnounceCreateDivider(output);
         }
+
+        output.Append("You've made it to the end! Thanks for reading!"),
+
+        // Now create our table of contents
+        StringBuilder final = new();
+        final.Append("TABLE OF CONTENTS:");
+        if (accountStateAppended) final.Append("- Your account permissions and settings");
+        if (announcementsAppended) final.Append("- Announcements");
+        if (contestsAppended) final.Append("- Current Contests");
+        if (notificationsAppended) final.Append("- Your Notifications");
+
+        AnnounceCreateDivider(final);
+
+        final.Append(output);
         
-        return output.ToString();
+        return final.ToString();
     }
 
     [GameEndpoint("notification", ContentType.Xml)]
