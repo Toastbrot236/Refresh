@@ -18,7 +18,9 @@ public class FindRoomMethod : IMatchMethod
     {
         SerializedStatusCodeMatchResponse status = new(OK);
 
-        if (!gameServerConfig.EnableDiveIn)
+        // Would be pointless to try matching the user if they have a join key set, which 99% of the time
+        // would prevent them from connecting to randoms anyway.
+        if (!gameServerConfig.EnableDiveIn || dataContext.Token!.UsesJoinKey)
         {
             status.StatusCode = Unauthorized;
             return new Response(new List<object> {status}, ContentType.Json, status.StatusCode);
