@@ -31,6 +31,12 @@ public class GameRoom
 
     public bool PassedNoJoinPoint;
 
+    /// <summary>
+    /// At least one user in this room is using a join key. If this is the case, hide this room from dive-in.
+    /// Probably shouldn't expose this info via API.
+    /// </summary>
+    public bool RequiresJoinKey;
+
     public List<GameUser?> GetPlayers(GameDatabaseContext database) =>
         this.PlayerIds
             .Where(i => i.Id != null)

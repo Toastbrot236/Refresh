@@ -37,4 +37,8 @@ public partial class Token : IToken<GameUser>
     /// </summary>
     [CanBeNull] public string Digest { get; set; }
     public bool IsHmacDigest { get; set; }
+
+    // Technically, we could always take it from the user-agent, but since /match already requires a token,
+    // we can just cache it here to not parse the user-agent every time.
+    public bool UsesJoinKey { get; set; }
 }
