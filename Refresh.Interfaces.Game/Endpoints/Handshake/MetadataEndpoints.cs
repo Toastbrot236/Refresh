@@ -74,7 +74,7 @@ public class MetadataEndpoints : EndpointGroup
     [GameEndpoint("network_settings.nws")]
     [MinimumRole(GameUserRole.Restricted)]
     [EndpointRateLimit(EndpointBucketId.GameGetGameConfig)]
-    public string NetworkSettings(RequestContext context, GameServerConfig config)
+    public string NetworkSettings(RequestContext context, GameServerConfig config, Token token)
     {
         string? networkSettings = NetworkSettingsFile.Value;
 
@@ -99,7 +99,7 @@ public class MetadataEndpoints : EndpointGroup
                             OverheatingThresholdDisallowMidgameJoin 2.0
                             EnableCommunityDecorations true
                             EnablePlayedFilter true
-                            EnableDiveIn {(config.EnableDiveIn ? "true" : "false")}
+                            EnableDiveIn {((config.EnableDiveIn && !token.UsesJoinKey) ? "true" : "false")}
                             EnableHackChecks false
                             DisableDLCPublishCheck true
                             AlexDB true
