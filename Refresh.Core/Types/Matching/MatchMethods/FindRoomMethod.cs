@@ -30,6 +30,7 @@ public class FindRoomMethod : IMatchMethod
         if (usersRoom == null) return BadRequest; // user should already have a room.
         
         // We only really need to match level IDs for user or developer levels
+        // TODO don't ignore DLC and adventure slots
         List<int> userLevelIds = [];
         List<int> developerLevelIds = [];
         // Iterate over all sent slots and append their IDs to the list of level IDs to check
@@ -75,7 +76,9 @@ public class FindRoomMethod : IMatchMethod
                 (userLevelIds.Count == 0 || (r.LevelType == RoomSlotType.Online && userLevelIds.Contains(r.LevelId))) &&
                 (developerLevelIds.Count == 0 || (r.LevelType == RoomSlotType.Story && developerLevelIds.Contains(r.LevelId))) &&
                 // Make sure that we don't try to match the player into a full room, or a room which won't fit the user's current room
-                usersRoom.PlayerIds.Count + r.PlayerIds.Count <= 4)
+                (usersRoom.PlayerIds.Count + r.PlayerIds.Count <= 4) &&
+                // Don't try to match into rooms where at least one player is using a join key, since the user won't be able to connect to them anyway
+                !r.RequiresJoinKey)
             // Shuffle the rooms around before sorting, this is because the selection is based on a weighted average towards the top of the range,
             // so there would be a bias towards longer lasting rooms without this shuffle
             .OrderBy(r => Random.Shared.Next())
