@@ -16,12 +16,13 @@ public class MatchingApiTests : GameServerTest
     {
         using TestContext context = this.GetServer();
         GameUser player = context.CreateUser();
+        Token playerToken = context.CreateToken(player, TokenType.Game, TokenGame.LittleBigPlanet2, TokenPlatform.PS3);
         GameServerConfig config = context.Server.Value.GameServerConfig;
         config.PermitShowingOnlineUsers = true;
 
         MatchService match = context.GetService<MatchService>();
         match.Initialize();
-        GameRoom room = match.CreateRoomByPlayer(player, TokenPlatform.PS3, TokenGame.LittleBigPlanet2, NatType.Open);
+        GameRoom room = match.CreateRoomByPlayer(playerToken, NatType.Open);
         
         // UUID
         ApiResponse<ApiGameRoomResponse>? response = context.Http.GetData<ApiGameRoomResponse>($"/api/v3/rooms/uuid/{player.UserId}");

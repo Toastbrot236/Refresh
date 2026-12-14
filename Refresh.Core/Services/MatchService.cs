@@ -29,10 +29,12 @@ public partial class MatchService : EndpointService
 
     private readonly GameServerConfig _config;
     
+    /// <summary>
+    /// Gets the room containing the authenticated user (or creates a new one if no such room is found),
+    /// using their token data among some other parameters.
+    /// </summary>
     public GameRoom GetOrCreateRoomByPlayer(
-        GameUser player, 
-        TokenPlatform platform, 
-        TokenGame game, 
+        Token token,
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
@@ -40,34 +42,36 @@ public partial class MatchService : EndpointService
         
         // ReSharper disable once ConvertIfStatementToNullCoalescingExpression
         if (room == null)
-            room = this.CreateRoomByPlayer(player, platform, game, natType, passedNoJoinPoint);
+            room = this.CreateRoomByPlayer(token, natType, passedNoJoinPoint);
 
         return room;
     }
 
+    /// <summary>
+    /// Creates a room for the authenticated user, using their token data among some other parameters.
+    /// </summary>
     public GameRoom CreateRoomByPlayer(
-        GameUser player, 
-        TokenPlatform platform, 
-        TokenGame game, 
+        Token token,
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
-        GameRoom room = new(player, platform, game, natType, passedNoJoinPoint);
+        GameRoom room = new(token.User, token.Platform, token.Game, natType, passedNoJoinPoint, token.UsesJoinKey);
         this.RoomAccessor.AddRoom(room);
         return room;
     }
 
+    /// <summary>
+    /// Splits an authenticated user into another room, using their token data among some other parameters.
+    /// </summary>
     public GameRoom SplitUserIntoNewRoom(
-        GameUser player, 
-        TokenPlatform platform, 
-        TokenGame game, 
+        Token token,
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
         GameRoom? room = this.RoomAccessor.GetRoomByUser(player, platform, game);
         if (room == null)
         {
-            return this.CreateRoomByPlayer(player, platform, game, natType, passedNoJoinPoint);
+            return this.CreateRoomByPlayer(token, natType, passedNoJoinPoint);
         }
         
         // Remove player from old room
@@ -75,7 +79,7 @@ public partial class MatchService : EndpointService
         // Update the room on the room accessor
         this.RoomAccessor.UpdateRoom(room);
         
-        return this.CreateRoomByPlayer(player, platform, game, natType, passedNoJoinPoint);
+        return this.CreateRoomByPlayer(token, natType, passedNoJoinPoint);
     }
     
     public int GetPlayerCountForLevel(RoomSlotType type, int id)
@@ -83,21 +87,34 @@ public partial class MatchService : EndpointService
         return this.RoomAccessor.GetRoomsInLevel(type, id).Sum(r => r.PlayerIds.Count);
     }
 
+    /// <summary>
+    /// Adds an arbitrary GameUser into the target room.
+    /// Requires them to have already been in another room before calling this.
+    /// </summary>
     public void AddPlayerToRoom(GameUser player, GameRoom targetRoom, TokenPlatform platform, TokenGame game)
     {
         GameRoom? playersRoom = this.RoomAccessor.GetRoomByUser(player, platform, game);
         if (playersRoom == null) return; // TODO: error?
         if (targetRoom == playersRoom) return;
 
+        // Can easily get this from the player's previous room, to avoid DB lookup.
+        // At this point, we already know it contains the player's GameRoomPlayer.
+        bool playerUsesJoinKey = playersRoom.PlayerIds.First(p.Id != null && p.Id.Value == player.UserId).UsesJoinKey;
+
         foreach (GameRoom room in this.RoomAccessor.GetAllRooms())
         {
             int removed = room.PlayerIds.RemoveAll(i => i.Id == player.UserId);
             if(removed > 0) this.RoomAccessor.UpdateRoom(room);
         }
-        targetRoom.PlayerIds.Add(new GameRoomPlayer(player.Username, player.UserId));
+        targetRoom.PlayerIds.Add(new GameRoomPlayer(player.Username, player.UserId, playerUsesJoinKey));
         this.RoomAccessor.UpdateRoom(targetRoom);
     }
 
+    /// <summary>
+    /// Adds an arbitrary, GameUser-less player by name into the target room.
+    /// We will not validate whether they've been in a room before, and we can't track whether
+    /// they're using a join key, since they're not authenticated.
+    /// </summary>
     public void AddPlayerToRoom(string username, GameRoom targetRoom)
     {
         foreach (GameRoom room in this.RoomAccessor.GetAllRooms())
@@ -105,7 +122,7 @@ public partial class MatchService : EndpointService
             int removed = room.PlayerIds.RemoveAll(i => i.Username == username);
             if(removed > 0) this.RoomAccessor.UpdateRoom(room);
         }
-        targetRoom.PlayerIds.Add(new GameRoomPlayer(username, null));
+        targetRoom.PlayerIds.Add(new GameRoomPlayer(username, null, false));
         this.RoomAccessor.UpdateRoom(targetRoom);
     }
 

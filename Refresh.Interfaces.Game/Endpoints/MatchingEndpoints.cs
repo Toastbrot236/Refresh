@@ -110,7 +110,7 @@ public class MatchingEndpoints : EndpointGroup
     [EndpointRateLimit(EndpointBucketId.GameUpdateRoomOrGetRooms)]
     public Response EnterLevel(RequestContext context, Token token, MatchService matchService, string slotType, int id, DataContext dataContext)
     {
-        GameRoom room = matchService.GetOrCreateRoomByPlayer(token.User, token.TokenPlatform, token.TokenGame, NatType.Strict, false);
+        GameRoom room = matchService.GetOrCreateRoomByPlayer(token, NatType.Strict, false);
         
         // User slot ID of 0 means pod/moon level
         if (id == 0 && slotType == "user")

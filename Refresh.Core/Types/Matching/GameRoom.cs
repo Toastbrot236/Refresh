@@ -8,9 +8,9 @@ namespace Refresh.Core.Types.Matching;
 
 public class GameRoom
 {
-    public GameRoom(GameUser host, TokenPlatform platform, TokenGame game, NatType natType, bool? passedNoJoinPoint)
+    public GameRoom(GameUser host, TokenPlatform platform, TokenGame game, NatType natType, bool? passedNoJoinPoint, bool hostUsesJoinKey)
     {
-        this.PlayerIds.Add(new GameRoomPlayer(host.Username, host.UserId));
+        this.PlayerIds.Add(new GameRoomPlayer(host.Username, host.UserId, hostUsesJoinKey));
         this.Platform = platform;
         this.Game = game;
         this.NatType = natType;
@@ -31,12 +31,6 @@ public class GameRoom
 
     public bool PassedNoJoinPoint;
 
-    /// <summary>
-    /// At least one user in this room is using a join key. If this is the case, hide this room from dive-in.
-    /// Probably shouldn't expose this info via API.
-    /// </summary>
-    public bool RequiresJoinKey;
-
     public List<GameUser?> GetPlayers(GameDatabaseContext database) =>
         this.PlayerIds
             .Where(i => i.Id != null)
@@ -50,6 +44,7 @@ public class GameRoom
     }
 
     public bool IsExpired => DateTimeOffset.Now > this.LastContact + TimeSpan.FromMinutes(3) || this.PlayerIds.Count == 0;
+    public bool RequiresJoinKey => this.PlayerIds.Any(p => p.UsesJoinKey);
 
     [JsonProperty("State"), JsonConverter(typeof(StringEnumConverter))]
     public RoomState RoomState;
