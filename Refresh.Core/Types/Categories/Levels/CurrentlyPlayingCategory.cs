@@ -24,7 +24,7 @@ public class CurrentlyPlayingCategory : GameCategory
         LevelFilterSettings levelFilterSettings, GameUser? _)
     {
         IOrderedEnumerable<IGrouping<GameLevel?,GameRoom>> rooms = dataContext.Match.RoomAccessor.GetAllRooms()
-            .Where(r => r.LevelType == RoomSlotType.Online && r.HostId.Id != null) // if playing online level and host exists on server
+            .Where(r => r.LevelType == RoomSlotType.Online && r.HostId?.Id != null) // if playing online level and host exists on server
             .GroupBy(r => dataContext.Database.GetLevelById(r.LevelId))
             .OrderBy(r => r.Sum(room => room.PlayerIds.Count));
 

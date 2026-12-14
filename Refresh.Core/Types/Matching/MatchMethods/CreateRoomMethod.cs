@@ -13,7 +13,7 @@ public class CreateRoomMethod : IMatchMethod
     {
         NatType natType = body.NatType == null ? NatType.Open : body.NatType[0];
         GameRoom room = dataContext.Match.GetOrCreateRoomByPlayer(dataContext.Token!, natType, body.PassedNoJoinPoint);
-        if (room.HostId.Id != dataContext.User!.UserId)
+        if (room.HostId?.Id != dataContext.User!.UserId)
         {
             room = dataContext.Match.SplitUserIntoNewRoom(dataContext.Token!, natType, body.PassedNoJoinPoint);
         }

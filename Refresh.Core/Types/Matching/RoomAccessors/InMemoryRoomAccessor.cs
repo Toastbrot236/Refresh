@@ -14,7 +14,8 @@ public class InMemoryRoomAccessor(Logger logger) : IRoomAccessor
     /// </summary>
     private void RemoveExpiredRooms()
     {
-        int removed = this._rooms.RemoveAll(r => r.IsExpired);
+        // Rooms with no host are invalid, so make sure to remove them too
+        int removed = this._rooms.RemoveAll(r => r.IsExpired || r.HostId == null);
         if (removed == 0) return;
         logger.LogDebug(BunkumCategory.Matching, $"Removed {removed} expired rooms");
     }
@@ -46,7 +47,7 @@ public class InMemoryRoomAccessor(Logger logger) : IRoomAccessor
         logger.LogDebug(BunkumCategory.Matching, $"Adding room to accessor (game: {room.Game}, platform: {room.Platform}, "
                                                 + $"player count: {room.PlayerIds.Count}, known player count: {room.PlayerIds.Count(p => p.Id != null)}, "
                                                 + $"players with join key count: {room.PlayerIds.Count(p => p.UsesJoinKey)}, requires join key: {room.RequiresJoinKey}, "
-                                                + $"host: '{room.HostId.Username}', is host authed: {room.HostId.Id != null}, host uses join key: {room.HostId.UsesJoinKey})");
+                                                + $"host: '{room.HostId?.Username ?? "unknown"}', is host authed: {room.HostId?.Id != null}, host uses join key: {room.HostId?.UsesJoinKey ?? false})");
 
         lock (this._rooms)
         {

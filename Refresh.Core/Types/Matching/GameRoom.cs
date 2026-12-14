@@ -20,7 +20,7 @@ public class GameRoom
     public readonly ObjectId RoomId = ObjectId.GenerateNewId();
     
     public readonly List<GameRoomPlayer> PlayerIds = new(4);
-    public GameRoomPlayer HostId => this.PlayerIds[0];
+    public GameRoomPlayer? HostId => this.PlayerIds.FirstOrDefault();
 
     public readonly TokenPlatform Platform;
     public readonly TokenGame Game;

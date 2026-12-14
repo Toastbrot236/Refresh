@@ -356,7 +356,7 @@ public class AuthenticationEndpoints : EndpointGroup
     {
         //If the user is the host of a room, remove that room
         GameRoom? room = matchService.RoomAccessor.GetRoomByUser(token.User, token.TokenPlatform, token.TokenGame);
-        if (room != null && room.HostId.Id == token.User.UserId)
+        if (room != null && room.HostId?.Id == token.UserId)
             matchService.RoomAccessor.RemoveRoom(room.RoomId);
         
         // Revoke the token
