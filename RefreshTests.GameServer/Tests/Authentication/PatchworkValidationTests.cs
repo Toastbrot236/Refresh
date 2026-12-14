@@ -1,4 +1,4 @@
-﻿using Refresh.Common.Extensions;
+﻿using Refresh.Core.Extensions;
 using Refresh.Core.Types.Patchwork;
 
 namespace RefreshTests.GameServer.Tests.Authentication;
