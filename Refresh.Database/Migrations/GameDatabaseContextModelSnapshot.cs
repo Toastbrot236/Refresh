@@ -155,6 +155,9 @@ namespace Refresh.Database.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("UsesJoinKey")
+                        .HasColumnType("boolean");
+
                     b.HasKey("TokenId");
 
                     b.HasIndex("UserId");
