@@ -43,7 +43,7 @@ public class InMemoryRoomAccessor(Logger logger) : IRoomAccessor
     /// <inheritdoc/>
     public void AddRoom(GameRoom room)
     {
-        logger.LogDebug(BunkumCategory.Matching, $"Adding room to accessor (game {room.Game}, platform {room.Platform}, "
+        logger.LogDebug(BunkumCategory.Matching, $"Adding room to accessor (game: {room.Game}, platform: {room.Platform}, "
                                                 + $"player count: {room.PlayerIds.Count}, known player count: {room.PlayerIds.Count(p => p.Id != null)}, "
                                                 + $"players with join key count: {room.PlayerIds.Count(p => p.UsesJoinKey)}, requires join key: {room.RequiresJoinKey}, "
                                                 + $"host: '{room.HostId.Username}', is host authed: {room.HostId.Id != null}, host uses join key: {room.HostId.UsesJoinKey})");
