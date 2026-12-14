@@ -1,4 +1,5 @@
 ﻿using Refresh.Common.Extensions;
+using Refresh.Core.Types.Patchwork;
 
 namespace RefreshTests.GameServer.Tests.Authentication;
 
@@ -49,6 +50,14 @@ public class PatchworkValidationTests
     [TestCase(false, "MM CHTTPClient LBP2 1.0", 1, 0)]
     public void PatchworkVersionValidates(bool expected, string userAgent, int major, int minor, bool allowNoJoinKeyMarker = false)
     {
-        Assert.That(RequestContextExtensions.IsPatchworkVersionValid(userAgent, major, minor, allowNoJoinKeyMarker), Is.EqualTo(expected));
+        PatchworkUserAgentData? parsed = RequestContextExtensions.ParsePatchworkUserAgent(userAgent, major, minor, allowNoJoinKeyMarker);
+        if (expected)
+        {
+            Assert.That(parsed, Is.Not.Null);
+        }
+        else
+        {
+            Assert.That(parsed, Is.Null);
+        }
     }
 }

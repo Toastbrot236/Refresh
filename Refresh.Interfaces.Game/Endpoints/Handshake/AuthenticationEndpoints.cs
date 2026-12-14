@@ -16,6 +16,7 @@ using Refresh.Core.Configuration;
 using Refresh.Core.RateLimits.EndpointRateLimiting;
 using Refresh.Core.Services;
 using Refresh.Core.Types.Matching;
+using Refresh.Core.Types.Patchwork;
 using Refresh.Database;
 using Refresh.Database.Models.Authentication;
 using Refresh.Database.Models.Users;
@@ -190,13 +191,18 @@ public class AuthenticationEndpoints : EndpointGroup
         
         // Check if client-side security patches are present, if required.
         // PSP is invulnerable to most exploits as it does not support multiplayer nor scripting.
-        if (config.EnforcePatchwork &&
-            game != TokenGame.LittleBigPlanetPSP &&
-            !context.IsPatchworkVersionValid(config.RequiredPatchworkMajorVersion, config.RequiredPatchworkMinorVersion, config.AllowJoinKeylessPatchwork))
+        PatchworkUserAgentData? patchworkData = null;
+
+        if (config.EnforcePatchwork && game != TokenGame.LittleBigPlanetPSP)
         {
-            database.AddLoginFailNotification("The server detected you are not using the latest version of Patchwork. Please update or install it.", user);
-            context.Logger.LogWarning(BunkumCategory.Authentication, $"{ticket.Username}'s Patchwork version is invalid: {context.RequestHeaders["User-Agent"]}");
-            return null;
+            patchworkData = context.ParsePatchworkUserAgent(config.RequiredPatchworkMajorVersion, config.RequiredPatchworkMinorVersion, config.AllowJoinKeylessPatchwork);
+
+            if (patchworkData == null)
+            {
+                database.AddLoginFailNotification("The server detected you are not using the latest version of Patchwork. Please update or install it.", user);
+                context.Logger.LogWarning(BunkumCategory.Authentication, $"{ticket.Username}'s Patchwork version is invalid: {context.RequestHeaders["User-Agent"]}");
+                return null;
+            }
         }
 
         if (user.Username != ticket.Username)
