@@ -1,6 +1,7 @@
 using System.Net;
 using Bunkum.Core;
 using JetBrains.Annotations;
+using Refresh.Core.Types.Patchwork;
 using Refresh.Database.Models.Authentication;
 
 namespace Refresh.Core.Extensions;
@@ -68,7 +69,7 @@ public static class RequestContextExtensions
             trailer = trailer[3..];
         }
 
-        if (gameVersion == 'V')
+        if (gameVersion == TokenGame.LittleBigPlanetVita)
         {
             // the Vita's HTTP library appends e.g. " libhttp/3.74 (PS Vita)"
             if (!trailer.StartsWith(" libhttp/") || !trailer.EndsWith(" (PS Vita)"))
@@ -93,7 +94,7 @@ public static class RequestContextExtensions
         {
             UsesJoinKey = usesJoinKey,
             PluginVersion = version,
-            GameVersion = gameVersion,
+            GameVersion = gameVersion.Value,
         };
     }
 }

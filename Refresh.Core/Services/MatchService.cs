@@ -38,7 +38,7 @@ public partial class MatchService : EndpointService
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
-        GameRoom? room = this.RoomAccessor.GetRoomByUser(player, platform, game);
+        GameRoom? room = this.RoomAccessor.GetRoomByUser(token.User, token.TokenPlatform, token.TokenGame);
         
         // ReSharper disable once ConvertIfStatementToNullCoalescingExpression
         if (room == null)
@@ -55,7 +55,7 @@ public partial class MatchService : EndpointService
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
-        GameRoom room = new(token.User, token.Platform, token.Game, natType, passedNoJoinPoint, token.UsesJoinKey);
+        GameRoom room = new(token.User, token.TokenPlatform, token.TokenGame, natType, passedNoJoinPoint, token.UsesJoinKey);
         this.RoomAccessor.AddRoom(room);
         return room;
     }
@@ -68,14 +68,14 @@ public partial class MatchService : EndpointService
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
-        GameRoom? room = this.RoomAccessor.GetRoomByUser(player, platform, game);
+        GameRoom? room = this.RoomAccessor.GetRoomByUser(token.User, token.TokenPlatform, token.TokenGame);
         if (room == null)
         {
             return this.CreateRoomByPlayer(token, natType, passedNoJoinPoint);
         }
         
         // Remove player from old room
-        room.PlayerIds.RemoveAll(i => i.Id == player.UserId);
+        room.PlayerIds.RemoveAll(i => i.Id == token.UserId);
         // Update the room on the room accessor
         this.RoomAccessor.UpdateRoom(room);
         
@@ -99,7 +99,7 @@ public partial class MatchService : EndpointService
 
         // Can easily get this from the player's previous room, to avoid DB lookup.
         // At this point, we already know it contains the player's GameRoomPlayer.
-        bool playerUsesJoinKey = playersRoom.PlayerIds.First(p.Id != null && p.Id.Value == player.UserId).UsesJoinKey;
+        bool playerUsesJoinKey = playersRoom.PlayerIds.First(p => p.Id == player.UserId).UsesJoinKey;
 
         foreach (GameRoom room in this.RoomAccessor.GetAllRooms())
         {
