@@ -55,6 +55,9 @@ public partial class MatchService : EndpointService
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
+        this.Logger.LogTrace(BunkumCategory.Matching, $"Creating room for authed player {token.User} (game {token.TokenGame}, platform {token.TokenPlatform}, "
+                                                        + $"player uses join key: {token.UsesJoinKey})");
+                                                        
         GameRoom room = new(token.User, token.TokenPlatform, token.TokenGame, natType, passedNoJoinPoint, token.UsesJoinKey);
         this.RoomAccessor.AddRoom(room);
         return room;
@@ -68,11 +71,18 @@ public partial class MatchService : EndpointService
         NatType natType,
         bool? passedNoJoinPoint = null)
     {
+
         GameRoom? room = this.RoomAccessor.GetRoomByUser(token.User, token.TokenPlatform, token.TokenGame);
         if (room == null)
         {
+            this.Logger.LogTrace(BunkumCategory.Matching, $"Splitting authed player {token.User} to new room (game {token.TokenGame}, platform {token.TokenPlatform}, "
+                                                        + $"player uses join key: {token.UsesJoinKey})");
+
             return this.CreateRoomByPlayer(token, natType, passedNoJoinPoint);
         }
+
+        this.Logger.LogTrace(BunkumCategory.Matching, $"Splitting authed player {token.User} to room {room.RoomId} (game {token.TokenGame}, platform {token.TokenPlatform}, "
+                                                    + $"room requires join key: {room.RequiresJoinKey}, player uses join key: {token.UsesJoinKey})");
         
         // Remove player from old room
         room.PlayerIds.RemoveAll(i => i.Id == token.UserId);
@@ -100,6 +110,9 @@ public partial class MatchService : EndpointService
         // Can easily get this from the player's previous room, to avoid DB lookup.
         // At this point, we already know it contains the player's GameRoomPlayer.
         bool playerUsesJoinKey = playersRoom.PlayerIds.First(p => p.Id == player.UserId).UsesJoinKey;
+        this.Logger.LogDebug(BunkumCategory.Matching, $"Moving known player {player} to room {targetRoom.RoomId} (game {game}, platform {platform}, "
+                                                    + $"target room UUID: {targetRoom.RoomId}, target room requires join key: {targetRoom.RequiresJoinKey}, player uses join key: {playerUsesJoinKey})"
+                                                    + $"player's current room UUID: {playersRoom.RoomId}, player's current room requires join key: {playersRoom.RequiresJoinKey})");
 
         foreach (GameRoom room in this.RoomAccessor.GetAllRooms())
         {
@@ -117,6 +130,9 @@ public partial class MatchService : EndpointService
     /// </summary>
     public void AddPlayerToRoom(string username, GameRoom targetRoom)
     {
+        this.Logger.LogDebug(BunkumCategory.Matching, $"Adding unknown player '{username}' to room {targetRoom.RoomId} (game {targetRoom.Game}, platform {targetRoom.Platform}, "
+                                                    + $"target room UUID: {targetRoom.RoomId}, target room requires join key: {targetRoom.RequiresJoinKey})");
+
         foreach (GameRoom room in this.RoomAccessor.GetAllRooms())
         {
             int removed = room.PlayerIds.RemoveAll(i => i.Username == username);
