@@ -217,7 +217,8 @@ public class AuthenticationEndpoints : EndpointGroup
         // Past this point, login is considered to be complete.
         // !!
 
-        Token token = database.GenerateTokenForUser(user, TokenType.Game, game.Value, platform.Value, ipAddress, GameDatabaseContext.GameTokenExpirySeconds); // 4 hours
+        Token token = database.GenerateTokenForUser(user, TokenType.Game, game.Value, platform.Value, ipAddress, GameDatabaseContext.GameTokenExpirySeconds, // 4 hours
+                                                    patchworkData?.UsesJoinKey ?? false);
         
         // Let the metrics know that this user has started a new session, so the time between login and first room update
         // should be ignored.
