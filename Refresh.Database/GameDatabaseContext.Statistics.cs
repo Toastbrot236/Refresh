@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Refresh.Common;
 using Refresh.Common.Constants;
+using Refresh.Database.Models.Assets;
 using Refresh.Database.Models.Comments;
 using Refresh.Database.Models.Levels;
 using Refresh.Database.Models.Levels.Scores;
@@ -462,6 +463,97 @@ public partial class GameDatabaseContext // Statistics
         
         if(playlist.Statistics.RecalculateAt == null)
             playlist.Statistics.RecalculateAt = this._time.Now + TimeSpan.FromMinutes(5);
+    }
+
+    #endregion
+
+    #region Assets
+
+    internal const int AssetStatisticsVersion = 1;
+    
+    public IEnumerable<GameAsset> GetAssetWithStatisticsNeedingUpdates()
+    {
+        DateTimeOffset now = this._time.Now;
+
+        return this.GameAssets
+            .Include(a => a.Statistics)
+            .Where(a => a.Statistics != null)
+            .Where(a => (a.Statistics!.RecalculateAt != null && a.Statistics!.RecalculateAt <= now)
+                        || a.Statistics.Version != AssetStatisticsVersion);
+    }
+
+    public bool EnsureAssetStatisticsCreated(GameAsset asset)
+    {
+        if (asset.Statistics != null) return false;
+
+        asset.Statistics = this.GameAssetStatistics.FirstOrDefault(s => s.AssetHash == asset.AssetHash);
+
+        if (asset.Statistics != null)
+        {
+#if DEBUG
+            if(Debugger.IsAttached)
+                Debugger.Break();
+#endif
+
+            return false;
+        }
+
+        asset.Statistics = new GameAssetStatistics
+        {
+            AssetHash = asset.AssetHash,
+        };
+        this.GameAssetStatistics.Add(asset.Statistics);
+
+        return true;
+    }
+
+    public void RecalculateAssetStatistics(GameAsset asset)
+    {
+        this.EnsureAssetStatisticsCreated(asset);
+        this.Write(() =>
+        {
+            this.RecalculateAssetStatisticsInternal(asset);
+        });
+    }
+    
+    public void CalculateAssetStatisticsIfNotPresent(GameAsset asset)
+    {
+        if (!this.EnsureAssetStatisticsCreated(asset)) return;
+
+        this.Write(() =>
+        {
+            this.RecalculateAssetStatisticsInternal(asset);
+        });
+    }
+
+    private void WriteEnsuringStatistics(GameAsset asset, Action action)
+    {
+        this.Write(() =>
+        {
+            this.CalculateAssetStatisticsIfNotPresent(asset);
+            action();
+            this.MarkAssetStatisticsDirty(asset);
+        });
+    }
+
+    private void RecalculateAssetStatisticsInternal(GameAsset asset)
+    {
+        Debug.Assert(asset.Statistics != null);
+
+        asset.Statistics.DependencyAssetHashes = this.GetAssetDependencies(asset).ToList();
+        asset.Statistics.DependentAssetHashes = this.GetAssetDependents(asset).ToList();
+
+        asset.Statistics.RecalculateAt = null;
+        asset.Statistics.Version = AssetStatisticsVersion;
+    }
+
+    private void MarkAssetStatisticsDirty(GameAsset asset)
+    {
+        Debug.Assert(this.ChangeTracker.HasChanges(), "should be called in write (no changes detected)");
+        Debug.Assert(asset.Statistics != null);
+        
+        if(asset.Statistics.RecalculateAt == null)
+            asset.Statistics.RecalculateAt = this._time.Now + TimeSpan.FromMinutes(5);
     }
 
     #endregion

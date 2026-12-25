@@ -54,6 +54,7 @@ public partial class GameDatabaseContext : DbContext, IDatabaseContext
     internal DbSet<GameScore> GameScores { get; set; }
     internal DbSet<GameScorePlayer> GameScorePlayers { get; set; }
     internal DbSet<GameAsset> GameAssets { get; set; }
+    internal DbSet<GameAssetStatistics> GameAssetStatistics { get; set; }
     internal DbSet<GameNotification> GameNotifications { get; set; }
     internal DbSet<GamePhoto> GamePhotos { get; set; }
     internal DbSet<GamePhotoSubject> GamePhotoSubjects { get; set; }

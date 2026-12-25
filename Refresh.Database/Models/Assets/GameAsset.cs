@@ -1,4 +1,5 @@
 using Refresh.Common.Helpers;
+using Refresh.Database.Models.Statistics;
 using Refresh.Database.Models.Users;
 
 namespace Refresh.Database.Models.Assets;
@@ -11,8 +12,9 @@ public partial class GameAsset
     public bool IsPSP { get; set; }
     public int SizeInBytes { get; set; }
     public GameAssetType AssetType { get; set; }
-
     public GameAssetFormat AssetFormat { get; set; }
+
+    public GameAssetStatistics? Statistics { get; set; }
 
     [NotMapped] 
     public AssetFlags AssetFlags
