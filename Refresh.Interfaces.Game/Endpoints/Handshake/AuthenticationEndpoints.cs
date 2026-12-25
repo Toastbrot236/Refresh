@@ -173,7 +173,7 @@ public class AuthenticationEndpoints : EndpointGroup
                 return null;
             }
             
-            ticketVerified = VerifyTicket(context, (MemoryStream)body, ticket, platform.Value, timeProvider);
+            ticketVerified = VerifyTicket(context, (MemoryStream)body, ticket, authMethod, timeProvider);
             if (!ticketVerified)
             {
                 SendVerificationFailureNotification(database, user, config);
@@ -277,26 +277,26 @@ public class AuthenticationEndpoints : EndpointGroup
         };
     }
 
-    private static bool VerifyTicket(RequestContext context, MemoryStream body, Ticket ticket, TokenPlatform platform, IDateTimeProvider timeProvider)
+    private static bool VerifyTicket(RequestContext context, MemoryStream body, Ticket ticket, TokenAuthenticationMethod? authMethod, IDateTimeProvider timeProvider)
     {
+        // Can't verify if we don't know who this ticket originates from.
+        if (authMethod == null) return false;
         ITicketSigningKey signingKey;
 
-        switch (platform)
+        switch (authMethod)
         {
             // Determine the correct key to use
-            case TokenPlatform.RPCS3:
+            case TokenAuthenticationMethod.RPCN:
                 context.Logger.LogDebug(BunkumCategory.Authentication, "Using RPCN ticket key");
                 signingKey = RpcnSigningKey.Instance;
                 break;
-            case TokenPlatform.PS3:
-            case TokenPlatform.Vita:
-            case TokenPlatform.PSP:
+            case TokenAuthenticationMethod.PSN:
                 context.Logger.LogDebug(BunkumCategory.Authentication, "Using PSN LBP ticket key");
                 signingKey = LbpSigningKey.Instance;
                 break;
-            case TokenPlatform.Website:
+            // API auth methods should never happen here, PS4 auth methods (in the future) and IP auth should be caught beforehand.
             default:
-                throw new ArgumentOutOfRangeException(nameof(platform));
+                throw new ArgumentOutOfRangeException(nameof(authMethod));
         }
 
         // Dont allow use of expired tickets
