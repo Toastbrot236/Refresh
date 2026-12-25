@@ -6,7 +6,8 @@ namespace Refresh.Database;
 public partial class GameDatabaseContext // Assets
 {
     public IQueryable<GameAsset> GameAssetsIncluded => this.GameAssets
-        .Include(a => a.OriginalUploader);
+        .Include(a => a.OriginalUploader)
+        .Include(a => a.Statistics);
     
     public GameAsset? GetAssetFromHash(string hash)
     {
