@@ -542,6 +542,13 @@ public partial class GameDatabaseContext // Statistics
 
         asset.Statistics.DependencyAssetHashes = this.GetAssetDependencies(asset).ToList();
         asset.Statistics.DependentAssetHashes = this.GetAssetDependents(asset).ToList();
+        asset.Statistics.DependentLevelCount = this.GetLevelsDependingOnAssetCount(asset.AssetHash);
+        asset.Statistics.DependentLevelRevisionCount = this.GetLevelRevisionsDependingOnAssetCount(asset.AssetHash);
+        asset.Statistics.DependentUserCount = this.GetUsersDependingOnAssetCount(asset.AssetHash);
+        asset.Statistics.DependentPlaylistCount = this.GetPlaylistsDependingOnAssetCount(asset.AssetHash);
+        asset.Statistics.DependentPhotoCount = this.GetPhotosDependingOnAssetCount(asset.AssetHash);
+        asset.Statistics.DependentGriefReportCount = this.GetGriefReportsDependingOnAssetCount(asset.AssetHash);
+        asset.Statistics.DependentChallengeScoreCount = this.GetChallengeScoresDependingOnAssetCount(asset.AssetHash);
 
         asset.Statistics.RecalculateAt = null;
         asset.Statistics.Version = AssetStatisticsVersion;
