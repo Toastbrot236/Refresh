@@ -8,6 +8,9 @@ public class GameAssetStatistics
 
     public List<string> DependencyAssetHashes { get; set; } = [];
     public List<string> DependentAssetHashes { get; set; } = [];
+
+    // TODO dirty updating without spending a million DB calls and without too overcomplicated code
+    /*
     public int DependentLevelCount { get; set; }
     public int DependentLevelRevisionCount { get; set; }
     public int DependentUserCount { get; set; }
@@ -24,4 +27,6 @@ public class GameAssetStatistics
         + this.DependentPhotoCount
         + this.DependentChallengeScoreCount
         + this.DependentGriefReportCount;
+    
+    */
 }
