@@ -384,7 +384,7 @@ public partial class GameDatabaseContext // Users
         bool modded = false;
 
         GameAsset? rootAsset = this.GetAssetFromHash(rootAssetHash);
-        rootAsset?.TraverseDependenciesRecursively(this, (_, asset) =>
+        rootAsset?.TraverseDependencyTree(this, (_, asset) =>
         {
             if (asset != null && (asset.AssetFlags & (AssetFlags.Modded | AssetFlags.ModdedOnPlanets)) != 0)
                 modded = true;

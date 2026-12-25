@@ -4,18 +4,25 @@ namespace Refresh.Database.Extensions;
 
 public static class GameAssetExtensions
 {
-    public static void TraverseDependenciesRecursively(this GameAsset asset, GameDatabaseContext database, Action<string, GameAsset?> callback)
+    public static void TraverseDependencyTree(this GameAsset asset, GameDatabaseContext database, Action<string, GameAsset?> callback)
     {
-        callback(asset.AssetHash, asset);
-        foreach (string internalAssetHash in database.GetAssetDependencies(asset).ToArray())
-        {
-            GameAsset? internalAsset = database.GetAssetFromHash(internalAssetHash);
-            
-            // Only run this if this is null, since the next recursion will trigger its own callback
-            if(internalAsset == null)
-                callback(internalAssetHash, internalAsset);
+        List<GameAsset> assetQueue = [asset];
+        List<string> alreadyTraversed = [];
 
-            internalAsset?.TraverseDependenciesRecursively(database, callback);
+        while (assetQueue.Count > 0)
+        {
+            GameAsset currentAsset = assetQueue.First();
+            assetQueue.RemoveAt(0);
+
+            if (alreadyTraversed.Contains(currentAsset.AssetHash))
+                continue;
+            
+            alreadyTraversed.Add(currentAsset.AssetHash);
+
+            callback(asset.AssetHash, asset);
+
+            List<GameAsset> dependencies = database.GetAssetDependenciesWithGameAssets(currentAsset).ToList();
+            assetQueue.AddRange(dependencies);
         }
     }
 }

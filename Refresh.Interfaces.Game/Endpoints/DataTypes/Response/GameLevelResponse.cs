@@ -147,7 +147,7 @@ public class GameLevelResponse : GameMinimalLevelResponse, IDataConvertableFrom<
             GameAsset? rootResourceAsset = dataContext.Database.GetAssetFromHash(response.RootResource);
             if (rootResourceAsset != null)
             {
-                rootResourceAsset.TraverseDependenciesRecursively(dataContext.Database, (_, asset) =>
+                rootResourceAsset.TraverseDependencyTree(dataContext.Database, (_, asset) =>
                 {
                     if (asset != null)
                         response.SizeOfResourcesInBytes += asset.SizeInBytes; // TODO cache this total size

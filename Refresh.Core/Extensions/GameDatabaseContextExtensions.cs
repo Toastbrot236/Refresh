@@ -22,7 +22,7 @@ public static class GameDatabaseContextExtensions
 
         GameAsset? rootAsset = database.GetAssetFromHash(level.RootResource);
         
-        rootAsset?.TraverseDependenciesRecursively(database, (_, asset) =>
+        rootAsset?.TraverseDependencyTree(database, (_, asset) =>
         {
             if (asset != null && (asset.AssetFlags & AssetFlags.Modded) != 0)
                 modded = true;
