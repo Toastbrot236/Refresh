@@ -121,9 +121,9 @@ public class TestContext : IDisposable
         return client;
     }
 
-    public Token GenerateToken(GameUser? user, TokenType type, TokenGame game, TokenPlatform platform, string? ipAddress, int tokenExpirySeconds)
+    public Token GenerateToken(GameUser? user, TokenType type, TokenGame game, TokenPlatform platform, string? ipAddress, int tokenExpirySeconds, TokenAuthenticationMethod authMethod = TokenAuthenticationMethod.PSN)
     {
-        return this.Database.GenerateTokenForUser(user ?? this.CreateUser(), type, game, platform, ipAddress ?? "0.0.0.0", tokenExpirySeconds);
+        return this.Database.GenerateTokenForUser(user ?? this.CreateUser(), type, game, platform, authMethod, ipAddress ?? "0.0.0.0", tokenExpirySeconds);
     }
 
     public GameUser CreateUser(string? username = null, GameUserRole role = GameUserRole.User, bool verifyEmail = true)
@@ -138,9 +138,10 @@ public class TestContext : IDisposable
         return user;
     }
 
-    public Token CreateToken(GameUser user, TokenType type = TokenType.Game, TokenGame game = TokenGame.LittleBigPlanet2, TokenPlatform platform = TokenPlatform.PS3)
+    public Token CreateToken(GameUser user, TokenType type = TokenType.Game, TokenGame game = TokenGame.LittleBigPlanet2, TokenPlatform platform = TokenPlatform.PS3,
+        TokenAuthenticationMethod authMethod = TokenAuthenticationMethod.PSN)
     {
-        return this.Database.GenerateTokenForUser(user, type, game, platform, "0.0.0.0");
+        return this.Database.GenerateTokenForUser(user, type, game, platform, authMethod, "0.0.0.0");
     }
     
     public GameLevel CreateLevel(GameUser author, string title = "Level", TokenGame gameVersion = TokenGame.LittleBigPlanet1, int minPlayers = 1, int maxPlayers = 4)

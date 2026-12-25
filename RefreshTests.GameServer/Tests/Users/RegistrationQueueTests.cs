@@ -22,7 +22,7 @@ public class RegistrationQueueTests : GameServerTest
         Assert.That(registration!.UsernameLower, Is.EqualTo(wrongUsername.ToLower()));
 
         // Now use it to create an account and check whether it's been properly created
-        GameUser user = context.Database.CreateUserFromQueuedRegistration(registration, TokenPlatform.PS3);
+        GameUser user = context.Database.CreateUserFromQueuedRegistration(registration, TokenAuthenticationMethod.PSN);
         Assert.That(user.Username, Is.EqualTo(correctUsername));
         Assert.That(user.UsernameLower, Is.EqualTo(wrongUsername.ToLower()));
         Assert.That(context.Database.GetUserByUsername(correctUsername, true)?.Username, Is.EqualTo(correctUsername));
