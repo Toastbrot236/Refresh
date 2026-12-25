@@ -172,11 +172,30 @@ public partial class GameDatabaseContext // Statistics
         level.Statistics.PhotoInLevelCount = this.GetTotalPhotosInLevel(level);
         level.Statistics.PhotoByPublisherCount = this.GetTotalPhotosInLevelByUser(level, level.Publisher);
         level.Statistics.ParentPlaylistCount = this.GetTotalPlaylistsContainingLevel(level);
+        level.Statistics.Tags = this.GetTagsForLevel(level).ToList();
         this.RecalculateLevelRatingStatisticsInternal(level);
         this.RecalculateLevelRecurringLabels(level);
+        this.UpdateLevelSkillRewardCache(level);
+
 
         level.Statistics.RecalculateAt = null;
         level.Statistics.Version = LevelStatisticsVersion;
+    }
+
+    private void UpdateLevelSkillRewardCache(GameLevel level, List<GameSkillReward>? skillRewards = null)
+    {
+        skillRewards ??= this.GetSkillRewardsForLevel(level).ToList();
+        level.Statistics!.SkillRewards = skillRewards.Count <= 0
+            ? null
+            : JsonConvert.SerializeObject(skillRewards, Formatting.None);
+    }
+
+    public List<GameSkillReward> GetLevelSkillRewardsFromCache(GameLevel level)
+    {
+        this.CalculateLevelStatisticsIfNotPresent(level);
+        return level.Statistics!.SkillRewards == null
+            ? []
+            : (List<GameSkillReward>)JsonConvert.DeserializeObject(level.Statistics!.SkillRewards, typeof(List<GameSkillReward>))!;
     }
 
     private void RecalculateLevelRatingStatisticsInternal(GameLevel level)

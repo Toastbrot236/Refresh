@@ -634,6 +634,8 @@ public partial class GameDatabaseContext // Levels
                 this.GameSkillRewards.Add(newReward);
                 ret.Add(newReward);
             }
+
+            this.UpdateLevelSkillRewardCache(level, ret);
         });
 
         return ret;

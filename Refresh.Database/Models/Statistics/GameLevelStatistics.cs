@@ -29,4 +29,9 @@ public class GameLevelStatistics
     public int Karma { get; set; }
 
     public List<Label> RecurringLabels { get; set; } = [];
+    public List<Tag> Tags { get; set; } = [];
+
+    // TODO this isn't great, remove once we finally deprecate APIv3 and its GameLevelResponse.SkillRewards attribute
+    [Column(TypeName = "jsonb"), Required]
+    public string? SkillRewards { get; set; }
 }
