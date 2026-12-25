@@ -62,6 +62,11 @@ public class AuthenticationEndpoints : EndpointGroup
             TokenPlatform.RPCS3 => TokenAuthenticationMethod.RPCN,
             _ => null,
         };
+
+        if (authMethod == TokenAuthenticationMethod.RPCN && context.RequestHeaders.Get("replanet") != null)
+        {
+            platform = TokenPlatform.RePlanet;
+        }
         
         GameUser? user = database.GetUserByUsername(ticket.Username);
         if (user == null)
