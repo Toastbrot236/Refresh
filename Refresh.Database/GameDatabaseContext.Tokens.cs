@@ -36,7 +36,7 @@ public partial class GameDatabaseContext // Tokens
         return Convert.ToBase64String(tokenData);
     }
     
-    public Token GenerateTokenForUser(GameUser user, TokenType type, TokenGame game, TokenPlatform platform, string ipAddress, int tokenExpirySeconds = DefaultTokenExpirySeconds)
+    public Token GenerateTokenForUser(GameUser user, TokenType type, TokenGame game, TokenPlatform platform, TokenAuthenticationMethod authMethod, string ipAddress, int tokenExpirySeconds = DefaultTokenExpirySeconds)
     {
         // TODO: JWT (JSON Web Tokens) for TokenType.Api
         
@@ -49,6 +49,7 @@ public partial class GameDatabaseContext // Tokens
             TokenType = type,
             TokenGame = game,
             TokenPlatform = platform,
+            TokenAuthenticationMethod = authMethod,
             ExpiresAt = this._time.Now.AddSeconds(tokenExpirySeconds),
             LoginDate = this._time.Now,
             IpAddress = ipAddress,

@@ -53,8 +53,15 @@ public class AuthenticationEndpoints : EndpointGroup
         }
 
         string ipAddress = context.RemoteIp();
-        
+
+        TokenGame? game = ticket.DetermineGame(context);
         TokenPlatform? platform = ticket.DeterminePlatform();
+        TokenAuthenticationMethod? authMethod = platform switch
+        {
+            TokenPlatform.PS3 => TokenAuthenticationMethod.PSN,
+            TokenPlatform.RPCS3 => TokenAuthenticationMethod.RPCN,
+            _ => null,
+        };
         
         GameUser? user = database.GetUserByUsername(ticket.Username);
         if (user == null)
@@ -69,7 +76,7 @@ public class AuthenticationEndpoints : EndpointGroup
                     return null;
                 }
                 
-                user = database.CreateUserFromQueuedRegistration(registration, platform);
+                user = database.CreateUserFromQueuedRegistration(registration, authMethod);
                 
                 // Additional check to prevent spamming random users with emails
                 if (user.Username != ticket.Username)
@@ -124,13 +131,13 @@ public class AuthenticationEndpoints : EndpointGroup
             return null;
         }
         
-        if (platform is TokenPlatform.PS3 or TokenPlatform.PSP or TokenPlatform.Vita && !config.PermitPsnLogin)
+        if (authMethod == TokenAuthenticationMethod.PSN && !config.PermitPsnLogin)
         {
             context.Logger.LogWarning(BunkumCategory.Authentication, $"Rejecting {user}'s login because PSN login is forbidden");
             return null;
         }
 
-        if (platform is TokenPlatform.RPCS3 && !config.PermitRpcnLogin)
+        if (authMethod == TokenAuthenticationMethod.RPCN && !config.PermitRpcnLogin)
         {
             context.Logger.LogWarning(BunkumCategory.Authentication, $"Rejecting {user}'s login because RPCN login is forbidden");
             return null;
@@ -142,14 +149,22 @@ public class AuthenticationEndpoints : EndpointGroup
             return null;
         }
 
+        if (game == null)
+        {
+            database.AddLoginFailNotification($"The server could not determine what game you were trying to connect from. Give this ID to a developer: {ticket.TitleId}", user);
+            context.Logger.LogWarning(BunkumCategory.Authentication, $"Could not determine game from ticket.\n" +
+                                                                    $"Missing TitleID: {ticket.TitleId}");
+            return null;
+        }
+
         bool ticketVerified = false;
         if (config.UseTicketVerification)
         {
-            if ((platform is TokenPlatform.PS3 or TokenPlatform.Vita or TokenPlatform.PSP && !user.PsnAuthenticationAllowed) ||
-                (platform is TokenPlatform.RPCS3 && !user.RpcnAuthenticationAllowed))
+            if ((authMethod == TokenAuthenticationMethod.PSN && !user.PsnAuthenticationAllowed) ||
+                (authMethod == TokenAuthenticationMethod.RPCN && !user.RpcnAuthenticationAllowed))
             {
-                context.Logger.LogWarning(BunkumCategory.Authentication, $"Rejecting {user}'s login because their platform ({platform}) is not allowed in user settings");
-                SendPlatformNotAllowedNotification(database, user, platform.Value);
+                context.Logger.LogWarning(BunkumCategory.Authentication, $"Rejecting {user}'s login because their authentication method ({authMethod}) is not allowed in user settings");
+                SendPlatformNotAllowedNotification(database, user, game.Value, platform.Value, authMethod.Value);
                 return null;
             }
             
@@ -170,18 +185,27 @@ public class AuthenticationEndpoints : EndpointGroup
             if (!HandleIpAuthentication(context, user, database, !config.UseTicketVerification))
             {
                 context.Logger.LogWarning(BunkumCategory.Authentication, $"Rejecting {user}'s login from {ipAddress} because the IP was not whitelisted");
-                SendIpNotVerifiedNotification(database, user, ipAddress);
+                SendIpNotVerifiedNotification(database, user, game.Value, platform.Value, ipAddress);
                 return null;
+            }
+            else
+            {
+                authMethod = TokenAuthenticationMethod.GameIPAuthentication;
             }
         }
 
-        TokenGame? game = ticket.DetermineGame(context);
-
-        if (game == null)
+        if (authMethod == null)
         {
-            database.AddLoginFailNotification($"The server could not determine what game you were trying to connect from. Give this ID to a developer: {ticket.TitleId}", user);
-            context.Logger.LogWarning(BunkumCategory.Authentication, $"Could not determine game from ticket.\n" +
-                                                                    $"Missing TitleID: {ticket.TitleId}");
+            context.Logger.LogWarning(BunkumCategory.Authentication, $"Rejecting {user}'s login because their authentication method is unknown.");
+
+            List<string> availableAuthMethods = [];
+            if (config.PermitPsnLogin) availableAuthMethods.Add("- Login via PSN");
+            if (config.PermitPsnLogin) availableAuthMethods.Add("- Login via RPCN");
+            if (config.PermitPsnLogin) availableAuthMethods.Add("- Login via approved IP Address");
+
+            database.AddLoginFailNotification($"The server did not recognize your login method for {game.Value} {platform.Value}! We currently only support the following login methods: \n"
+                + string.Join('\n', availableAuthMethods) + "\nPlease use one of these login methods, and ensure the one you'd like to use is enabled in your Authentication Settings page on the website.", user);
+
             return null;
         }
 
@@ -211,7 +235,7 @@ public class AuthenticationEndpoints : EndpointGroup
         // Past this point, login is considered to be complete.
         // !!
 
-        Token token = database.GenerateTokenForUser(user, TokenType.Game, game.Value, platform.Value, ipAddress, GameDatabaseContext.GameTokenExpirySeconds); // 4 hours
+        Token token = database.GenerateTokenForUser(user, TokenType.Game, game.Value, platform.Value, authMethod.Value, ipAddress, GameDatabaseContext.GameTokenExpirySeconds); // 4 hours
         
         // Let the metrics know that this user has started a new session, so the time between login and first room update
         // should be ignored.
@@ -230,7 +254,7 @@ public class AuthenticationEndpoints : EndpointGroup
         // Avoid confusing users by sending them login failure notifications in-game
         database.ClearLoginFailNotificationsForUser(user);
 
-        context.Logger.LogInfo(BunkumCategory.Authentication, $"{user} successfully logged in on {game} via {platform}");
+        context.Logger.LogInfo(BunkumCategory.Authentication, $"{user} successfully logged in on {game} {platform} via {authMethod}");
         
         if (game == TokenGame.LittleBigPlanetPSP)
         {
@@ -287,8 +311,8 @@ public class AuthenticationEndpoints : EndpointGroup
             if (notify)
             {
                 database.AddLoginFailNotification(
-                    "This server requires IP authentication to be enabled, but your account doesn't have this enabled. " +
-                    "If this was you, enable IP authentication in settings.", user);
+                    "This server requires Login via IP Address to be enabled, but your account doesn't have this enabled. " +
+                    "If this was you, enable Login via IP Address in your Account Settings page on the website.", user);
             }
             return false;
         }
@@ -304,7 +328,7 @@ public class AuthenticationEndpoints : EndpointGroup
 
     private static void SendVerificationFailureNotification(GameDatabaseContext database, GameUser user, GameServerConfig config)
     {
-        const string failHeader = "The ticket could not be verified.";
+        const string failHeader = "The PSN/RPCN ticket could not be verified.";
         string failReason = failHeader + '\n';
 
         if (config.AllowUsersToUseIpAuthentication)
@@ -312,13 +336,13 @@ public class AuthenticationEndpoints : EndpointGroup
             if (!user.AllowIpAuthentication)
             {
                 failReason +=
-                    "This server allows IP authentication to be enabled, but your account doesn't have this enabled ." +
-                    "If this was you, enable IP authentication in settings.";
+                    "This server allows Login via IP Address to be enabled, but your account doesn't have this enabled." +
+                    "If this was you, enable Login via IP Address in settings.";
             }
         }
         else
         {
-            failReason += "This server does not allow IP authentication to be enabled, " +
+            failReason += "This server does not allow Login via IP Address to be enabled, " +
                           "so please make sure you are using a supported ticket server (e.g. PSN or RPCN.)\n" +
                           "For more information, contact the server owner.";
         }
@@ -326,18 +350,18 @@ public class AuthenticationEndpoints : EndpointGroup
         database.AddLoginFailNotification(failReason, user);
     }
 
-    private static void SendPlatformNotAllowedNotification(GameDatabaseContext database, GameUser user, TokenPlatform platform)
+    private static void SendPlatformNotAllowedNotification(GameDatabaseContext database, GameUser user, TokenGame game, TokenPlatform platform, TokenAuthenticationMethod authMethod)
     {
-        database.AddLoginFailNotification($"An authentication attempt was made from {platform}, " +
-                                          $"but the respective option for it was disabled. To allow authentication from " +
-                                          $"{platform}, enable '{platform} Authentication' in settings.", user);
+        database.AddLoginFailNotification($"Someone tried logging in as you on {game} {platform} via {authMethod}, " +
+                                          $"but login via {authMethod} is not enabled on your account! If this was you, " +
+                                          $"enable login via {authMethod} on your Authentication Settings page on the website.", user);
     }
 
-    private static void SendIpNotVerifiedNotification(GameDatabaseContext database, GameUser user, string ipAddress)
+    private static void SendIpNotVerifiedNotification(GameDatabaseContext database, GameUser user, TokenGame game, TokenPlatform platform, string ipAddress)
     {
-        database.AddLoginFailNotification($"A login attempt was detected from IP '{ipAddress}'. " +
-                                          "To authorize this IP, please verify it in your settings. " +
-                                          "If this wasn't you, please reject the request.", user);
+        database.AddLoginFailNotification($"Someone tried logging in as you on {game} {platform} from IP address '{ipAddress}' " +
+                                          "If this was you, please go to your Authentication Settings page on the website and 'Approve' this IP address. " +
+                                          "Otherwise, 'Deny' it on the website.", user);
     }
 
     /// <summary>

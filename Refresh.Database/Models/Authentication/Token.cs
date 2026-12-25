@@ -21,6 +21,7 @@ public partial class Token : IToken<GameUser>
     
     public TokenPlatform TokenPlatform  { get; set; }
     public TokenGame TokenGame  { get; set; }
+    public TokenAuthenticationMethod TokenAuthenticationMethod  { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset LoginDate { get; set; }

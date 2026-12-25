@@ -49,7 +49,7 @@ public partial class GameDatabaseContext // Registration
         return user;
     }
 
-    public GameUser CreateUserFromQueuedRegistration(QueuedRegistration registration, TokenPlatform? platform = null)
+    public GameUser CreateUserFromQueuedRegistration(QueuedRegistration registration, TokenAuthenticationMethod? authMethod = null)
     {
         this.Write(() =>
         {
@@ -59,19 +59,17 @@ public partial class GameDatabaseContext // Registration
         GameUser user = this.CreateUser(registration.Username, registration.EmailAddress);
         this.SetUserPassword(user, registration.PasswordBcrypt);
 
-        if (platform != null)
+        if (authMethod != null)
         {
             this.Write(() =>
             {
                 // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
-                switch (platform)
+                switch (authMethod)
                 {
-                    case TokenPlatform.PS3:
-                    case TokenPlatform.Vita:
-                    case TokenPlatform.PSP:
+                    case TokenAuthenticationMethod.PSN:
                         user.PsnAuthenticationAllowed = true;
                         break;
-                    case TokenPlatform.RPCS3:
+                    case TokenAuthenticationMethod.RPCN:
                         user.RpcnAuthenticationAllowed = true;
                         break;
                 }
