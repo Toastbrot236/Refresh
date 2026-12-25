@@ -56,7 +56,7 @@ public partial class GameDatabaseContext // Assets
             .AsEnumerable()
             .Select(a => a.Dependent);
 
-    public void AddOrOverwriteAssetDependencyRelations(string dependent, IEnumerable<string> dependencies)
+    public void AddOrOverwriteAssetDependencyRelations(string dependent, List<string> dependencies)
     {
         this.Write(() =>
         {
@@ -64,11 +64,32 @@ public partial class GameDatabaseContext // Assets
             this.AssetDependencyRelations.RemoveRange(a => a.Dependent == dependent);
             
             foreach (string dependency in dependencies)
+            {
                 this.AssetDependencyRelations.Add(new AssetDependencyRelation
                 {
                     Dependent = dependent,
                     Dependency = dependency,
                 });
+            }
+
+            // Now get the statistics of all dependencies and add ourselves to their dependent lists
+            List<GameAsset> dependencyAssets = this.GameAssets
+                .Include(a => a.Statistics)
+                .Where(a => dependencies.Contains(a.AssetHash))
+                .ToList();
+            
+            foreach (GameAsset dependencyAsset in dependencyAssets)
+            {
+                this.CalculateAssetStatisticsIfNotPresent(dependencyAsset);
+
+                if (!dependencyAsset.Statistics!.DependentAssetHashes.Contains(dependent))
+                {
+                    dependencyAsset.Statistics!.DependentAssetHashes.Add(dependent);
+                }
+                
+                this.MarkAssetStatisticsDirty(dependencyAsset);
+                this.GameAssets.Update(dependencyAsset);
+            }
         });
     }
     
@@ -78,18 +99,23 @@ public partial class GameDatabaseContext // Assets
 
     public void AddAssetToDatabase(GameAsset asset)
     {
-        // Ensure that we're tracking the user as unchanged so postgres won't try to insert them
-        if (asset.OriginalUploader != null)
-            this.GameUsers.Attach(asset.OriginalUploader);
-        
-        this.GameAssets.Add(asset);
-        this.SaveChanges();
+        this.WriteEnsuringStatistics(asset, () =>
+        {
+            // Ensure that we're tracking the user as unchanged so postgres won't try to insert them
+            if (asset.OriginalUploader != null)
+                this.GameUsers.Attach(asset.OriginalUploader);
+
+            this.GameAssets.Add(asset);
+        });
     }
     
     public void AddAssetsToDatabase(IEnumerable<GameAsset> assets)
     {
-        this.GameAssets.AddRange(assets);
-        this.SaveChanges();
+        // This is only called for a CLI command, so whatever
+        foreach (GameAsset asset in assets)
+        {
+            this.AddAssetToDatabase(asset);
+        }
     }
     
     public void UpdateAssetsInDatabase(IEnumerable<GameAsset> assets)
