@@ -144,14 +144,12 @@ public class GameLevelResponse : GameMinimalLevelResponse, IDataConvertableFrom<
         
         if (dataContext.Game is TokenGame.LittleBigPlanetVita or TokenGame.BetaBuild)
         {
+            // TODO include root asset with GameLevel
             GameAsset? rootResourceAsset = dataContext.Database.GetAssetFromHash(response.RootResource);
             if (rootResourceAsset != null)
             {
-                rootResourceAsset.TraverseDependencyTree(dataContext.Database, (_, asset) =>
-                {
-                    if (asset != null)
-                        response.SizeOfResourcesInBytes += asset.SizeInBytes; // TODO cache this total size
-                });
+                dataContext.Database.CalculateAssetStatisticsIfNotPresent(rootResourceAsset);
+                response.SizeOfResourcesInBytes = rootResourceAsset.Statistics!.TotalSizeInBytes;
             }
 
             response.SkillRewards = dataContext.Database.GetLevelSkillRewardsFromCache(old);

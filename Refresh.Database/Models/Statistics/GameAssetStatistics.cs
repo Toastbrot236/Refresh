@@ -8,6 +8,7 @@ public class GameAssetStatistics
 
     public List<string> DependencyAssetHashes { get; set; } = [];
     public List<string> DependentAssetHashes { get; set; } = [];
+    public int TotalSizeInBytes { get; set; }
 
     // TODO dirty updating without spending a million DB calls and without too overcomplicated code
     /*

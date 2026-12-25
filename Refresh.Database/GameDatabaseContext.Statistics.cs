@@ -562,6 +562,11 @@ public partial class GameDatabaseContext // Statistics
         asset.Statistics.DependencyAssetHashes = this.GetAssetDependencies(asset).ToList();
         asset.Statistics.DependentAssetHashes = this.GetAssetDependents(asset).ToList();
 
+        asset.TraverseDependencyTree(this, (_, currentAsset) =>
+        {
+            asset.Statistics!.TotalSizeInBytes += currentAsset.SizeInBytes;
+        });
+
         asset.Statistics.RecalculateAt = null;
         asset.Statistics.Version = AssetStatisticsVersion;
     }
