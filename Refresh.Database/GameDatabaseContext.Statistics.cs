@@ -520,20 +520,17 @@ public partial class GameDatabaseContext // Statistics
     {
         if (!this.EnsureAssetStatisticsCreated(asset)) return;
 
-        this.Write(() =>
-        {
-            this.RecalculateAssetStatisticsInternal(asset);
-        });
+        this.RecalculateAssetStatisticsInternal(asset);
+        this.SaveChanges();
     }
 
-    private void WriteEnsuringStatistics(GameAsset asset, Action action)
+    private void WriteEnsuringStatistics(GameAsset asset, Action action, bool save = true)
     {
-        this.Write(() =>
-        {
-            this.CalculateAssetStatisticsIfNotPresent(asset);
-            action();
-            this.MarkAssetStatisticsDirty(asset);
-        });
+        this.CalculateAssetStatisticsIfNotPresent(asset);
+        action();
+        this.MarkAssetStatisticsDirty(asset);
+        this.GameAssetStatistics.Update(asset.Statistics!);
+        if (save) this.SaveChanges();
     }
 
     private void RecalculateAssetStatisticsInternal(GameAsset asset)

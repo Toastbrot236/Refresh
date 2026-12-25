@@ -12,6 +12,7 @@ using Refresh.Database.Models.Levels;
 using Refresh.Database.Models.Photos;
 using Refresh.Database.Models.Relations;
 using Refresh.Database.Models.Statistics;
+using Refresh.Database.Models.Assets;
 
 namespace Refresh.Database;
 
@@ -73,6 +74,26 @@ public partial class GameDatabaseContext // Levels
             this.CreateRevisionForLevel(level, level.Publisher);
             publisher.Statistics!.LevelCount++;
         });
+
+        // TODO double lookup, should probably cache GameAssets in-memory in DB context?
+        GameAsset? rootAsset = this.GetAssetFromHash(createInfo.RootResource);
+        GameAsset? iconAsset = this.GetAssetFromHash(createInfo.IconHash);
+
+        if (rootAsset != null)
+        {
+            this.WriteEnsuringStatistics(rootAsset, () =>
+            {
+                rootAsset.Statistics!.DependentLevelCount++;
+            });
+        }
+
+        if (iconAsset != null)
+        {
+            this.WriteEnsuringStatistics(iconAsset, () =>
+            {
+                iconAsset.Statistics!.DependentLevelCount++;
+            });
+        }
 
         level.Publisher = publisher;
         this.Entry(level.Publisher).State = EntityState.Unchanged;
@@ -171,11 +192,64 @@ public partial class GameDatabaseContext // Levels
         }
     }
 
+    public void UpdateLevelIcon(GameLevel level, string? newIconHash)
+    {
+        if (newIconHash == null || level.IconHash == newIconHash) return;
+        
+        // TODO optimize somehow
+        GameAsset? oldAsset = this.GetAssetFromHash(level.IconHash);
+        if (oldAsset != null)
+        {
+            this.WriteEnsuringStatistics(oldAsset, () =>
+            {
+                oldAsset.Statistics!.DependentLevelCount--;
+            }, false);
+        }
+        
+        GameAsset? newAsset = this.GetAssetFromHash(newIconHash);
+        if (newAsset != null)
+        {
+            this.WriteEnsuringStatistics(newAsset, () =>
+            {
+                newAsset.Statistics!.DependentLevelCount++;
+            }, false);
+        }
+
+        level.IconHash = newIconHash;
+    }
+
     public GameLevel UpdateLevel(ISerializedPublishLevel updateInfo, GameLevel level, TokenGame game = TokenGame.LittleBigPlanet1)
     {
+        this.UpdateLevelIcon(level, updateInfo.IconHash);
+
+        if (updateInfo.RootResource != level.RootResource)
+        {
+            // TODO optimize somehow
+            GameAsset? oldAsset = this.GetAssetFromHash(level.RootResource);
+            if (oldAsset != null)
+            {
+                this.WriteEnsuringStatistics(oldAsset, () =>
+                {
+                    oldAsset.Statistics!.DependentLevelCount--;
+                }, false);
+            }
+            
+            GameAsset? newAsset = this.GetAssetFromHash(updateInfo.RootResource);
+            if (newAsset != null)
+            {
+                this.WriteEnsuringStatistics(newAsset, () =>
+                {
+                    newAsset.Statistics!.DependentLevelCount++;
+                }, false);
+            }
+
+            level.RootResource = updateInfo.RootResource;
+            level.GameVersion = game;
+            level.UpdateDate = this._time.Now;
+        }
+
         level.Title = updateInfo.Title;
         level.Description = updateInfo.Description;
-        level.IconHash = updateInfo.IconHash;
         level.LocationX = updateInfo.Location.X;
         level.LocationY = updateInfo.Location.Y;
         level.IsLocked = updateInfo.IsLocked;
@@ -196,14 +270,6 @@ public partial class GameDatabaseContext // Levels
             level.Labels = updateInfo.FinalPublisherLabels.ToList();
         }
 
-        // If we're changing the actual contents of the level, update the game version and update date aswell
-        if (updateInfo.RootResource != level.RootResource)
-        {
-            level.UpdateDate = this._time.Now;
-            level.GameVersion = game;
-            level.RootResource = updateInfo.RootResource;
-        }
-
         this.ApplyLevelMetadataFromAttributes(level);
         this.CreateRevisionForLevel(level, level.Publisher);
         this.SaveChanges();
@@ -212,8 +278,8 @@ public partial class GameDatabaseContext // Levels
 
     public GameLevel? UpdateLevel(IApiAdminEditLevelRequest body, GameLevel level, GameUser? updatingUser)
     {
+        this.UpdateLevelIcon(level, body.IconHash);
         level.Title = body.Title ?? level.Title;
-        level.IconHash = body.IconHash ?? level.IconHash;
         level.Description = body.Description ?? level.Description;
         level.GameVersion = body.GameVersion ?? level.GameVersion;
         level.IsReUpload = body.IsReUpload ?? level.IsReUpload;
@@ -227,8 +293,8 @@ public partial class GameDatabaseContext // Levels
     
     public GameLevel? UpdateLevel(IApiEditLevelRequest body, GameLevel level, GameUser? updatingUser)
     {
+        this.UpdateLevelIcon(level, body.IconHash);
         level.Title = body.Title ?? level.Title;
-        level.IconHash = body.IconHash ?? level.IconHash;
         level.Description = body.Description ?? level.Description;
 
         this.ApplyLevelMetadataFromAttributes(level);
@@ -282,10 +348,20 @@ public partial class GameDatabaseContext // Levels
             
             this.GameScores.RemoveRange(scores);
 
-            IQueryable<GamePhoto> photos = this.GamePhotos.Include(p => p.Publisher).Where(p => p.Level == level);
+            IQueryable<GamePhoto> photos = this.GamePhotos.Where(p => p.LevelId == level.LevelId);
             foreach (GamePhoto photo in photos)
             {
-                photo.Level = null;
+                photo.LevelId = null;
+                this.GamePhotos.Update(photo);
+            }
+
+            GameAsset? oldIcon = this.GetAssetFromHash(level.IconHash);
+            if (oldIcon != null)
+            {
+                this.WriteEnsuringStatistics(oldIcon, () =>
+                {
+                    oldIcon.Statistics!.DependentLevelCount--;
+                }, false);
             }
         });
 

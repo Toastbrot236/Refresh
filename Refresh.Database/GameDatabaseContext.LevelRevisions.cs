@@ -1,4 +1,5 @@
-﻿using Refresh.Database.Models.Levels;
+﻿using Refresh.Database.Models.Assets;
+using Refresh.Database.Models.Levels;
 using Refresh.Database.Models.Users;
 
 namespace Refresh.Database;
@@ -35,6 +36,15 @@ public partial class GameDatabaseContext // LevelRevisions
         };
 
         this.GameLevelRevisions.Add(revision);
+        
+        GameAsset? iconAsset = this.GetAssetFromHash(level.IconHash);
+        if (iconAsset != null)
+        {
+            this.WriteEnsuringStatistics(iconAsset, () =>
+            {
+                iconAsset.Statistics!.DependentLevelRevisionCount++;
+            }, false);
+        }
 
         if(saveChanges)
             this.SaveChanges();

@@ -6,6 +6,7 @@ using Refresh.Database.Models.Levels;
 using Refresh.Database.Models.Playlists;
 using Refresh.Database.Models.Relations;
 using Refresh.Database.Models.Statistics;
+using Refresh.Database.Models.Assets;
 
 namespace Refresh.Database;
 
@@ -55,6 +56,15 @@ public partial class GameDatabaseContext // Playlists
             if (!createInfo.IsRoot)
             {
                 createInfo.Publisher.Statistics!.PlaylistCount++;
+            }
+
+            GameAsset? iconAsset = this.GetAssetFromHash(createInfo.IconHash);
+            if (iconAsset != null)
+            {
+                this.WriteEnsuringStatistics(iconAsset, () =>
+                {
+                    iconAsset.Statistics!.DependentPlaylistCount++;
+                }, false);
             }
 
             this.GameUsers.Attach(createInfo.Publisher); // Explicitly don't touch the user
@@ -117,10 +127,33 @@ public partial class GameDatabaseContext // Playlists
         
         playlist.Name = updateInfo.Name ?? playlist.Name;
         playlist.Description = updateInfo.Description ?? playlist.Description;
-        playlist.IconHash = updateInfo.Icon ?? playlist.IconHash;
         playlist.LocationX = location.X;
         playlist.LocationY = location.Y;
         playlist.LastUpdateDate = this._time.Now;
+
+        if (updateInfo.Icon != null && playlist.IconHash != updateInfo.Icon)
+        {
+            GameAsset? oldIconAsset = this.GetAssetFromHash(playlist.IconHash);
+            if (oldIconAsset != null)
+            {
+                this.WriteEnsuringStatistics(oldIconAsset, () =>
+                {
+                    oldIconAsset.Statistics!.DependentPlaylistCount--;
+                }, false);
+            }
+
+            GameAsset? newIconAsset = this.GetAssetFromHash(updateInfo.Icon);
+            if (newIconAsset != null)
+            {
+                this.WriteEnsuringStatistics(newIconAsset, () =>
+                {
+                    newIconAsset.Statistics!.DependentPlaylistCount++;
+                }, false);
+            }
+
+            playlist.IconHash = updateInfo.Icon;
+        }
+
         this.SaveChanges();
 
         return playlist;
@@ -141,6 +174,15 @@ public partial class GameDatabaseContext // Playlists
             // Only decrement the user's playlists count, decrementing all relation stats aswell might be way too much effort,
             // they will be recalculated in a while anyway
             playlist.Publisher.Statistics!.PlaylistCount--;
+
+            GameAsset? iconAsset = this.GetAssetFromHash(playlist.IconHash);
+            if (iconAsset != null)
+            {
+                this.WriteEnsuringStatistics(iconAsset, () =>
+                {
+                    iconAsset.Statistics!.DependentPlaylistCount--;
+                }, false);
+            }
         });
     }
 

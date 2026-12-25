@@ -3,6 +3,7 @@ using Refresh.Database.Models.Levels.Challenges;
 using Refresh.Database.Query;
 using Refresh.Database.Models.Users;
 using Refresh.Database.Models.Levels;
+using Refresh.Database.Models.Assets;
 
 namespace Refresh.Database;
 
@@ -144,6 +145,15 @@ public partial class GameDatabaseContext // Challenges
         this.Write(() => 
         {
             this.GameChallengeScores.Remove(score);
+
+            GameAsset? ghostAsset = this.GetAssetFromHash(score.GhostHash);
+            if (ghostAsset != null)
+            {
+                this.WriteEnsuringStatistics(ghostAsset, () =>
+                {
+                    ghostAsset.Statistics!.DependentChallengeScoreCount--;
+                }, false);
+            }
         });
     }
 
