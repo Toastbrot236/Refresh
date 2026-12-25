@@ -4,7 +4,7 @@ namespace Refresh.Database.Extensions;
 
 public static class GameAssetExtensions
 {
-    public static void TraverseDependencyTree(this GameAsset asset, GameDatabaseContext database, Action<string, GameAsset?> callback)
+    public static void TraverseDependencyTree(this GameAsset asset, GameDatabaseContext database, Action<string, GameAsset> callback)
     {
         List<GameAsset> assetQueue = [asset];
         List<string> alreadyTraversed = [];
