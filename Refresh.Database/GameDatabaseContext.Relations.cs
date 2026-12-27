@@ -389,36 +389,33 @@ public partial class GameDatabaseContext // Relations
     [Pure]
     public RatingType? GetRatingByUser(GameLevel level, GameUser user) => this.GetRateRelationByUser(level, user)?.RatingType;
 
-    public bool RateLevel(GameLevel level, GameUser user, RatingType type)
+    public void RateLevel(GameLevel level, GameUser user, RatingType type)
     {
         RateLevelRelation? rating = this.GetRateRelationByUser(level, user);
-        
-        if (rating == null)
-        {
-            rating = new RateLevelRelation
-            {
-                Level = level,
-                User = user,
-                RatingType = type,
-                Timestamp = this._time.Now,
-            };
-
-            this.WriteEnsuringStatistics(level, () =>
-            {
-                this.RateLevelRelations.Add(rating);
-                this.RecalculateLevelRatingStatisticsInternal(level);
-            });
-            return true;
-        }
+        if (rating != null && rating.RatingType == type) return; // avoid DB call, submitted rating is the same as the stored one already
 
         this.WriteEnsuringStatistics(level, () =>
         {
-            rating.RatingType = type;
-            rating.Timestamp = this._time.Now;
+            if (rating == null)
+            {
+                rating = new RateLevelRelation
+                {
+                    Level = level,
+                    User = user,
+                    RatingType = type,
+                    Timestamp = this._time.Now,
+                };
+
+                this.RateLevelRelations.Add(rating);
+            }
+            else
+            {
+                rating.RatingType = type;
+                rating.Timestamp = this._time.Now;
+            }
+
             this.RecalculateLevelRatingStatisticsInternal(level);
         });
-
-        return true;
     }
     
     public int GetTotalRatingsForLevel(GameLevel level, RatingType type, bool includingAuthor = true) =>
