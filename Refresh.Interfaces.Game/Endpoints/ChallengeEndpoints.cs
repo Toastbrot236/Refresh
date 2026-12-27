@@ -33,7 +33,16 @@ public class ChallengeEndpoints : EndpointGroup
     public Response UploadChallenge(RequestContext context, DataContext dataContext, GameUser user, SerializedChallenge body, GameServerConfig config)
     {
         if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s challenge because they are in read-only mode.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Challenge upload failed",
+                $"Your challenge '{body.Name}' was rejected because you're currently in read-only mode.",
+                user
+            );
             return Unauthorized;
+        }
 
         // Using the level specified in the request body is unreliable, since Hub allows users to create challenges in moon levels, in which case their
         // slot type is wrongly set to user instead of local, and the ID is that of the moon slot. This would cause the server to attribute these challenges
@@ -51,7 +60,7 @@ public class ChallengeEndpoints : EndpointGroup
             RoomSlotType roomSlotType = room.LevelType;
             if (roomSlotType != RoomSlotType.Story && roomSlotType != RoomSlotType.Online && roomSlotType != RoomSlotType.DLC)
             {
-                dataContext.Logger.LogWarning(BunkumCategory.UserContent, $"Rejecting {user}'s challenge due to actually being for slot type {roomSlotType}");
+                dataContext.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s challenge due to actually being for slot type {roomSlotType}");
                 dataContext.Database.AddErrorNotification
                 (
                     "Challenge upload failed", 
@@ -68,8 +77,11 @@ public class ChallengeEndpoints : EndpointGroup
             level = dataContext.Database.GetLevelByIdAndType(body.Level.Type, body.Level.LevelId);
         }
         
-        if (level == null) 
+        if (level == null)
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s challenge because level {body.Level.Type}/{body.Level.LevelId} doesn't exist.");
             return NotFound;
+        }
         
         if (body.Criteria.Count < 1) 
         {
@@ -188,13 +200,22 @@ public class ChallengeEndpoints : EndpointGroup
         SerializedChallengeAttempt body, int challengeId, ChallengeGhostRateLimitService ghostService,
         GameServerConfig config)
     {
-        if (user.IsWriteBlocked(config))
-            return Unauthorized;
-
         ghostService.RemoveUserFromRateLimit(user.UserId);
 
         GameChallenge? challenge = dataContext.Database.GetChallengeById(challengeId);
         if (challenge == null) return NotFound;
+
+        if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s challenge score because they are in read-only mode.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Challenge upload failed",
+                $"Your score for challenge '{challenge.Name}' was rejected because you're currently in read-only mode.",
+                user
+            );
+            return Unauthorized;
+        }
 
         if (!dataContext.DataStore.ExistsInStore(body.GhostHash))
         {
@@ -205,7 +226,7 @@ public class ChallengeEndpoints : EndpointGroup
                 +"couldn't be submitted because the ghost data was missing.",
                 user
             );
-            dataContext.Logger.LogDebug(BunkumCategory.UserContent, $"Ghost asset with hash {body.GhostHash} was not found in data store");
+            dataContext.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s challenge score because their ghost hash '{body.GhostHash}' was not found in data store");
             return BadRequest;
         }
 

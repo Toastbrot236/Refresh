@@ -43,9 +43,8 @@ public class ReviewEndpoints : EndpointGroup
         //dpad ratings can only be -1 0 1
         if (rating is > 1 or < -1) return BadRequest;
         
-        bool rated = database.RateLevel(level, user, (RatingType)rating);
-
-        return rated ? OK : Unauthorized;
+        database.RateLevel(level, user, (RatingType)rating);
+        return OK;
     }
     
     [GameEndpoint("rate/{slotType}/{id}", ContentType.Xml, HttpMethods.Post)]
@@ -143,25 +142,57 @@ public class ReviewEndpoints : EndpointGroup
         GameServerConfig config,
         DataContext dataContext)
     {
-        if (user.IsWriteBlocked(config))
-            return Unauthorized;
         GameLevel? level = database.GetLevelByIdAndType(slotType, id);
 
         if (level == null)
+        {
+            // Shouldn't happen normally, no need to notify user
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s review because the target level {slotType}/{id} wasn't found.");
             return NotFound;
+        }
+            
+        if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s review because they are in read-only mode.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Review upload failed",
+                $"Your review for level '{level.Title}' was rejected because you're currently in read-only mode.",
+                user
+            );
+            return Unauthorized;
+        }
         
+        // Trim review content if too long
         if (body.Content != null && body.Content.Length > UgcLimits.CommentLimit)
         {
             body.Content = body.Content[..UgcLimits.CommentLimit];
         }
 
+        if (level.Publisher?.UserId == user.UserId)
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s review because they are trying to review their own level.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Review upload failed",
+                $"Your review for level '{level.Title}' was rejected because you may not review your own levels.",
+                user
+            );
+            return BadRequest;
+        }
+
         //You cant review a level you haven't played.
-        if (!database.HasUserPlayedLevel(level, user))
-            return BadRequest;
-        
-        // You shouldn't be able to review your own level
-        if (user.UserId == level.Publisher?.UserId)
-            return BadRequest;
+        if (!database.HasUserPlayedLevel(level, user)) 
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s review because they haven't played the target level yet.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Review upload failed",
+                $"Your review for level '{level.Title}' was rejected because you haven't played this level yet.",
+                user
+            );
+            return Unauthorized;
+        }
 
         if (!string.IsNullOrWhiteSpace(body.RawLabels))
         {
@@ -172,11 +203,22 @@ public class ReviewEndpoints : EndpointGroup
                 .ToList();
         }
 
+        // Validate thumb
+        if (body.Thumb is > 1 or < -1) 
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s review because level rating value {body.Thumb} is invalid.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Review upload failed",
+                $"Your review for level '{level.Title}' was rejected because its level rating was invalid.",
+                user
+            );
+            return BadRequest;
+        }
+
         //Add the review to the database
         GameReview review = database.AddReviewToLevel(body, level, user);
 
-        // Update the user's rating if valid
-        if (body.Thumb is > 1 or < -1) return BadRequest;
         database.RateLevel(level, user, (RatingType)body.Thumb);
 
         // Return the review

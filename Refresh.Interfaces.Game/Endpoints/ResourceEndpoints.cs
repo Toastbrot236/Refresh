@@ -53,12 +53,14 @@ public class ResourceEndpoints : EndpointGroup
         if (body.Length + user.FilesizeQuotaUsage > rolePerms.UserFilesizeQuota)
         {
             context.Logger.LogWarning(BunkumCategory.UserContent, "User {0} has hit the filesize quota ({1} bytes), rejecting.", user.Username, rolePerms.UserFilesizeQuota);
+            database.AddErrorNotification("Asset upload failed", $"You reached your upload quota of {rolePerms.UserFilesizeQuota / 1024}KB! \nRejected asset: '{hash}'.", user);
             return RequestEntityTooLarge;
         }
         
         if (body.Length > 1_048_576 * 2)
         {
             context.Logger.LogWarning(BunkumCategory.UserContent, "{0} is above 2MB ({1} bytes), rejecting.", hash, body.Length);
+            database.AddErrorNotification("Asset upload failed", $"Your asset was over 2MB large! \nRejected asset: '{hash}'.", user);
             return RequestEntityTooLarge;
         }
 
@@ -70,7 +72,11 @@ public class ResourceEndpoints : EndpointGroup
         
         GameAsset? gameAsset = importer.ReadAndVerifyAsset(hash, body, token.TokenPlatform, database);
         if (gameAsset == null)
+        {
+            // Already logged
+            database.AddErrorNotification("Asset upload failed", $"We received a corrupt asset! (doesn't match expected hash '{hash}').", user);
             return BadRequest;
+        }
 
         gameAsset.UploadDate = DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(gameAsset.UploadDate.ToUnixTimeSeconds(), timeProvider.EarliestDate, timeProvider.TimestampSeconds));
 
@@ -81,6 +87,7 @@ public class ResourceEndpoints : EndpointGroup
         // then that bit will be set after the AND operation, and we know to block it.
         if ((gameAsset.AssetFlags & blockedAssetFlags) != 0 && !isPSP)
         {
+            // TODO should we notify about this?
             context.Logger.LogWarning(BunkumCategory.UserContent, $"{gameAsset.AssetType} {hash} by {user} is above configured safety limit " +
                                                                  $"({gameAsset.AssetFlags} is blocked by {blockedAssetFlags})");
             return Unauthorized;

@@ -150,15 +150,23 @@ public class RelationEndpoints : EndpointGroup
         GameLevel? level = database.GetLevelByIdAndType(slotType, id);
         
         if (level == null)
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s tag because level {slotType}/{id} doesn't exist.");
             return NotFound;
+        }
 
         // The format of the POST body is `t=TAG_Name`, so assert this is followed
         if (!body.StartsWith("t="))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s tag for {level} because request body had invalid data.");
             return BadRequest;
+        }
 
         Tag? tag = TagExtensions.FromLbpString(body[2..]);
 
         // If it was an invalid tag, return BadRequest
+        // TODO this never triggers currently, because GetValueOrDefault will never return null for ints,
+        // instead it returns value 0 (which we map to Tag.Boss)
         if (tag == null)
             return BadRequest;
         

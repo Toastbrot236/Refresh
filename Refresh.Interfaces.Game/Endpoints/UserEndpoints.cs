@@ -48,6 +48,7 @@ public class UserEndpoints : EndpointGroup
 
         foreach (string username in usernames)
         {
+            // TODO optimize by just sending one DB call
             GameUser? user = database.GetUserByUsername(username);
             if (user == null) continue;
             
@@ -109,7 +110,7 @@ public class UserEndpoints : EndpointGroup
         
         if (data == null)
         {
-            dataContext.Database.AddErrorNotification("Profile update failed", "Your profile failed to update because the data could not be read.", user);
+            dataContext.Database.AddErrorNotification("Profile update failed", "The data could not be read.", user);
             return BadRequest;
         }
 
@@ -212,11 +213,15 @@ public class UserEndpoints : EndpointGroup
     [RequireEmailVerified]
     [NullStatusCode(BadRequest)]
     [EndpointRateLimit(EndpointBucketId.GameSyncPinProgress)]
-    public SerializedPins? UpdatePins(RequestContext context, DataContext dataContext, GameUser user, SerializedPins body, GameServerConfig config)
+    public SerializedPins? UpdatePins(RequestContext context, DataContext dataContext, Token token, GameUser user, SerializedPins body, GameServerConfig config)
     {
-        if (user.IsWriteBlocked(config)) 
+        // TODO only show error notif for this if profile pins have changed, otherwise assume it's the game periodically submitting progress in the background.
+        if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogWarning(BunkumCategory.UserContent, $"Rejecting {user}'s pin update because they are in read-only mode!");
             return null;
-
+        }
+            
         // Try to convert pin progress
         Dictionary<long, int> pinProgresses = [];
         try
@@ -229,11 +234,11 @@ public class UserEndpoints : EndpointGroup
         }
         catch (Exception ex)
         {
-            context.Logger.LogWarning(BunkumCategory.UserContent, $"Failed to convert pins from list to dictionary: {ex}");
+            context.Logger.LogWarning(BunkumCategory.UserContent, $"Failed to convert {user}'s pins from list to dictionary: {ex}");
             dataContext.Database.AddErrorNotification
             (
                 "Pin progress update failed",
-                $"Your pin progress failed to get saved on the server because the data could not be read.",
+                $"We couldn't save your pin progress for {token.TokenGame} on {token.TokenPlatform} because the data couldn't be read.",
                 user
             );
             return null;
@@ -246,7 +251,17 @@ public class UserEndpoints : EndpointGroup
 
         // Users can only have 3 pins set on their profile
         if (body.ProfilePins.Count > 3)
+        {
+            context.Logger.LogWarning(BunkumCategory.UserContent, $"{user} submitted {body.ProfilePins.Count} profile pins, but maximum is 3!");
+            dataContext.Database.AddErrorNotification
+            (
+                "Profile pin update failed",
+                $"We couldn't save your profile pins for {token.TokenGame} on {token.TokenPlatform} because we received more than 3 pins.",
+                user
+            );
             return null;
+        }
+            
 
         if (body.ProfilePins.Count > 0)
         {

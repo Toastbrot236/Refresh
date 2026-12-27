@@ -35,8 +35,15 @@ public class ReportingEndpoints : EndpointGroup
     public Response UploadReport(RequestContext context, GameDatabaseContext database, SerializedGriefReport body, GameUser user,
         IDateTimeProvider time, Token token, GameServerConfig config, DataContext dataContext, AssetImporter importer, AipiService? aipi)
     {
+        string errorNotifTitle = user.RedirectGriefReportsToPhotos ? "Photo via Report upload failed" : "Grief Report upload failed";
+        string entityName = user.RedirectGriefReportsToPhotos ? "photo" : "report";
+
         if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s {entityName} because they're in read-only mode.");
+            database.AddErrorNotification(errorNotifTitle, $"Your {entityName} upload was rejected because you're currently in read-only mode.", user);
             return Unauthorized;
+        }
         
         GameLevel? level = database.GetLevelByIdAndType(body.LevelType, body.LevelId);
         Size imageSize;
@@ -56,7 +63,8 @@ public class ReportingEndpoints : EndpointGroup
                 break;
             case TokenGame.Website:
             default:
-                context.Logger.LogWarning(BunkumCategory.Game, $"User {user} tried to upload grief report with invalid token type {token.TokenGame}!");
+                context.Logger.LogWarning(BunkumCategory.Game, $"User {user} tried to upload a {entityName} with invalid token game {token.TokenGame}!");
+                database.AddErrorNotification(errorNotifTitle, $"Your {entityName} upload was rejected because you uploaded it from an unknown game.", user);
                 return BadRequest;
         }
         
@@ -64,8 +72,13 @@ public class ReportingEndpoints : EndpointGroup
 
         //Basic validation
         if (body.Players is { Length: > 4 } || body.ScreenElements is { Player.Length: > 4 })
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s {entityName} because it contains too many players.");
+            database.AddErrorNotification(errorNotifTitle, $"Your {entityName} upload was rejected because it contained too many players.", user);
+
             // Return OK on PSP, since if we dont, it will error when trying to access the community moon and soft-lock the save file
             return context.IsPSP() ? OK : BadRequest;
+        }
         
         // Ensure the image has been uploaded and is valid.
         // If this is a photo redirect, also use AIPI, otherwise don't, because the user shouldn't be punished because of AIPI
@@ -84,7 +97,7 @@ public class ReportingEndpoints : EndpointGroup
 
         if (photoResult.Status != OK)
         {
-            if (photoResult.ErrorMessage != null) database.AddErrorNotification("Grief report upload failed", photoResult.ErrorMessage, user);
+            if (photoResult.ErrorMessage != null) database.AddErrorNotification(errorNotifTitle, photoResult.ErrorMessage, user);
             return photoResult.Status;
         }
 
@@ -93,7 +106,7 @@ public class ReportingEndpoints : EndpointGroup
             // Don't allow duplicate photos via this endpoint
             if (database.GetPhotoByAnyHash(jpegHash, jpegHash, jpegHash, null) != null)
             {
-                database.AddErrorNotification("Report to Photo redirection failed", "The photo already exists on the server", user);
+                database.AddErrorNotification(errorNotifTitle, "The photo already exists on the server", user);
                 return BadRequest;
             }
 
@@ -104,9 +117,10 @@ public class ReportingEndpoints : EndpointGroup
                 TimeSpan? rateLimitExpiresIn = database.GetRemainingTimeIfUploadRateLimitReached(user, GameDatabaseEntity.Photo, uploadLimit.UploadQuota);
                 if (rateLimitExpiresIn != null)
                 {
+                    context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s photo because their upload limit expires in {rateLimitExpiresIn}.");
                     dataContext.Database.AddErrorNotification
                     (
-                        "Report to Photo redirection failed",
+                        errorNotifTitle,
                         $"You have uploaded too many photos recently! Your limit is {uploadLimit.UploadQuota} photos per {uploadLimit.TimeSpanHours} hours. " +
                         $"Try again in {rateLimitExpiresIn.Value.Hours} hours and {rateLimitExpiresIn.Value.Minutes} minutes.", 
                         user
@@ -152,6 +166,7 @@ public class ReportingEndpoints : EndpointGroup
         // Don't allow reports with duplicate screenshot either
         if (database.GetReportByScreenshotHash(jpegHash) != null)
         {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s grief report because a report with the same image already exists.");
             database.AddErrorNotification("Grief report upload failed", "A report with this screenshot already exists on the server", user);
             return BadRequest;
         }

@@ -33,8 +33,17 @@ public class PhotoEndpoints : EndpointGroup
         DataContext dataContext, AipiService? aipi, GameServerConfig config)
     {
         if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s photo upload because they are in read-only mode.");
+            dataContext.Database.AddErrorNotification
+            (
+                "Photo upload failed",
+                $"You may not upload photos because you're currently in read-only mode.",
+                user
+            );
             return Unauthorized;
-        
+        }
+
         EntityUploadRateLimitProperties uploadLimit = user.GetRolePermissionsForUser(config).PhotoUploadRateLimit;
         if (uploadLimit.Enabled)
         {
@@ -70,7 +79,7 @@ public class PhotoEndpoints : EndpointGroup
         {
             // TODO: show photo names in these error notifications once we start to deserialize and store plan data
             database.AddErrorNotification("Photo upload failed", "The photo already exists on the server", user);
-            return BadRequest;
+            return OK; // Fake OK to make the game mark the photo as uploaded on the inventory item.
         }
 
         // Plan
@@ -153,10 +162,17 @@ public class PhotoEndpoints : EndpointGroup
     public Response DeletePhoto(RequestContext context, GameDatabaseContext database, GameUser user, int id, DataContext dataContext)
     {
         GamePhoto? photo = database.GetPhotoById(id);
-        if (photo == null) return NotFound;
+        if (photo == null)
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"{user} tried deleting non-existent photo {id}.");
+            return NotFound;
+        }
 
         if (photo.Publisher.UserId != user.UserId)
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"{user} tried deleting photo by another user ({photo.Publisher}).");
             return Unauthorized;
+        }
         
         database.RemovePhoto(photo);
 

@@ -26,7 +26,16 @@ public class CommentEndpoints : EndpointGroup
     public Response PostProfileComment(RequestContext context, GameDatabaseContext database, string username, SerializedComment body, GameUser user, IDateTimeProvider timeProvider, GameServerConfig config)
     {
         if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s profile comment because they are in read-only mode.");
+            database.AddErrorNotification
+            (
+                "Comment upload failed",
+                $"Your profile comment for {username} was rejected because you're currently in read-only mode.",
+                user
+            );
             return Unauthorized;
+        }
         
         GameUser? profile = database.GetUserByUsername(username);
         if (profile == null) return NotFound;
@@ -92,18 +101,27 @@ public class CommentEndpoints : EndpointGroup
     public Response PostLevelComment(RequestContext context, GameDatabaseContext database, string slotType, int id,
         SerializedComment body, GameUser user, GameServerConfig config)
     {
-        if (user.IsWriteBlocked(config))
-            return Unauthorized;
-
         GameLevel? level = database.GetLevelByIdAndType(slotType, id);
         if (level == null) return NotFound;
+
+        if (user.IsWriteBlocked(config))
+        {
+            context.Logger.LogInfo(BunkumCategory.UserContent, $"Rejecting {user}'s profile comment because they are in read-only mode.");
+            database.AddErrorNotification
+            (
+                "Comment upload failed",
+                $"Your level comment for '{level.Title}' was rejected because you're currently in read-only mode.",
+                user
+            );
+            return Unauthorized;
+        }
 
         if (body.Content.Length > UgcLimits.CommentLimit)
         {
             body.Content = body.Content[..UgcLimits.CommentLimit];
         }
 
-        if (level.Publisher != null && !level.Publisher.Equals(user)) 
+        if (level.Publisher != null && level.PublisherUserId != user.UserId) 
         {
             database.AddNotification("New comment", $"{user.Username} left a comment on your level: '{level.Title}!'", level.Publisher);
         }
