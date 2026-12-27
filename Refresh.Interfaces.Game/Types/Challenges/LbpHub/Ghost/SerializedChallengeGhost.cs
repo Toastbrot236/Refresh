@@ -12,6 +12,11 @@ namespace Refresh.Interfaces.Game.Types.Challenges.LbpHub.Ghost;
 public class SerializedChallengeGhost
 {
     /// <summary>
+    /// Hash of the asset this was parsed from
+    /// </summary>
+    [XmlIgnore] public string Hash { get; set; } = null!;
+
+    /// <summary>
     /// Checkpoints activated during the challenge.
     /// </summary>
     [XmlElement("checkpoint")] public List<SerializedChallengeCheckpoint> Checkpoints { get; set; } = [];
@@ -27,12 +32,12 @@ public class SerializedChallengeGhost
     /// </summary>
     /// <param name="logger">Optional logger, which if passed, logs potential exceptions while the method actually deserializes
     /// the ghost asset found in the given IDataStore</param>
-    public static SerializedChallengeGhost? FromDataStore(string ghostHash, IDataStore dataStore, Logger? logger = null)
+    public static SerializedChallengeGhost? FromDataStore(string ghostHash, IDataStore dataStore, Logger logger)
     {
         // Try to get the ghost asset's contents as a string
         if (!dataStore.TryGetDataFromStore(ghostHash, out byte[]? assetBytes) || assetBytes == null)
         {
-            logger?.LogWarning(BunkumCategory.UserContent, $"Ghost asset {ghostHash} couldn't be read!");
+            logger.LogWarning(BunkumCategory.UserContent, $"Ghost asset '{ghostHash}' couldn't be read from store!");
             return null;
         }
 
@@ -41,7 +46,7 @@ public class SerializedChallengeGhost
         // Check "magic"
         if (assetString.Length < 7 || !assetString.StartsWith("<ghost>"))
         {
-            logger?.LogWarning(BunkumCategory.UserContent, $"Ghost asset {ghostHash} is not a ghost asset!");
+            logger.LogWarning(BunkumCategory.UserContent, $"Ghost asset '{ghostHash}' has invalid root element!");
             return null;
         }
 
@@ -62,7 +67,7 @@ public class SerializedChallengeGhost
             XmlSerializer ghostSerializer = new(typeof(SerializedChallengeGhost));
             if (ghostSerializer.Deserialize(new StringReader(fixedAssetString)) is not SerializedChallengeGhost output)
             {
-                logger?.LogWarning(BunkumCategory.UserContent, $"Deserialized ghost asset {ghostHash} is not a SerializedChallengeGhost!");
+                logger.LogWarning(BunkumCategory.UserContent, $"Deserialized ghost asset '{ghostHash}' is not a SerializedChallengeGhost!");
                 return null;
             }
 
@@ -71,10 +76,11 @@ public class SerializedChallengeGhost
         catch (Exception ex)
         {
             // If a logger is passed to this method, log the exception
-            logger?.LogWarning(BunkumCategory.UserContent, $"Error deserializing ghost asset: {ex}");
+            logger.LogWarning(BunkumCategory.UserContent, $"Error deserializing ghost asset '{ghostHash}': {ex}");
             return null;
         }
 
+        serializedGhost.Hash = ghostHash;
         return serializedGhost;
     }
 
@@ -84,17 +90,17 @@ public class SerializedChallengeGhost
     /// <param name="isFirstScore">Whether the given SerializedChallengeGhost's score is the first one submitted to the given challenge.</param>
     // There does not seem to be a way to catch all kinds of corruptions possible by LBP hub, neither is there a reliable way to 
     // correct corrupt ghost data either, so just try to do some easy checks on the given SerializedChallengeGhost.
-    public static bool IsGhostDataValid(SerializedChallengeGhost challengeGhost, GameChallenge challenge, bool isFirstScore, Logger? logger = null)
+    public static bool IsGhostDataValid(SerializedChallengeGhost challengeGhost, GameChallenge challenge, bool isFirstScore, Logger logger)
     {
         if (challengeGhost.Checkpoints.Count < 1)
         {
-            logger?.LogDebug(BunkumCategory.UserContent, $"No checkpoints, rejecting ghost asset");
+            logger.LogInfo(BunkumCategory.UserContent, $"No checkpoints, ghost asset '{challengeGhost.Hash}' is invalid!");
             return false;
         }
 
         if (challengeGhost.Frames.Count < 1)
         {
-            logger?.LogDebug(BunkumCategory.UserContent, $"No frames, rejecting ghost asset");
+            logger.LogInfo(BunkumCategory.UserContent, $"No frames, ghost asset '{challengeGhost.Hash}' is invalid!");
             return false;
         }
 
@@ -103,7 +109,7 @@ public class SerializedChallengeGhost
 
         if (checkpoints.First().Uid != challenge.StartCheckpointUid || checkpoints.Last().Uid != challenge.FinishCheckpointUid)
         {
-            logger?.LogDebug(BunkumCategory.UserContent, $"First or last checkpoint doesn't match up with challenge data, rejecting ghost asset");
+            logger.LogInfo(BunkumCategory.UserContent, $"First or last checkpoint doesn't match up with challenge data, ghost asset '{challengeGhost.Hash}' is invalid!");
             return false;
         }
 
@@ -111,7 +117,7 @@ public class SerializedChallengeGhost
         // because the game immediately ends the challenge you are playing when it gets activated
         if (!isFirstScore && checkpoints.Count(c => c.Uid == challenge.FinishCheckpointUid) > 1)
         {
-            logger?.LogDebug(BunkumCategory.UserContent, $"Multiple finish checkpoints when not possible, rejecting ghost asset");
+            logger.LogInfo(BunkumCategory.UserContent, $"Multiple finish checkpoints when not possible, ghost asset '{challengeGhost.Hash}' is invalid!");
             return false;
         }
 
