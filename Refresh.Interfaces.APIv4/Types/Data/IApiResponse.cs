@@ -1,4 +1,4 @@
-namespace Refresh.Interfaces.APIv3.Endpoints.DataTypes;
+namespace Refresh.Interfaces.APIv4.Types.Data.Response;
 
 public interface IApiResponse
 {

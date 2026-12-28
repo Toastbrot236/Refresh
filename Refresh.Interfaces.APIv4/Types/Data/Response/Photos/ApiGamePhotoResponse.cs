@@ -1,22 +1,23 @@
+using MongoDB.Bson;
 using Refresh.Core.Types.Data;
 using Refresh.Database.Models.Photos;
-using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Levels;
+using Refresh.Interfaces.APIv4.Types.Api;
 
-namespace Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users.Photos;
+namespace Refresh.Interfaces.APIv4.Types.Data.Response.Photos;
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]
-public class ApiGamePhotoResponse : IApiResponse, IDataConvertableFrom<ApiGamePhotoResponse, GamePhoto>
+public class ApiGamePhotoResponse : IApiResponse, IApiConvertableFrom<ApiGamePhotoResponse, GamePhoto>
 {
     public required int PhotoId { get; set; }
-    public required DateTimeOffset TakenAt { get; set; }
-    public required DateTimeOffset PublishedAt { get; set; }
+    public required long TakenAt { get; set; }
+    public required long PublishedAt { get; set; }
     
-    public required ApiGameUserResponse Publisher { get; set; }
-    public required ApiGameLevelResponse? Level { get; set; }
+    public required string PublisherId { get; set; }
+    public required int? LevelId { get; set; }
     
-    public required string LevelName { get; set; }
-    public required string LevelType { get; set; }
-    public required int LevelId { get; set; }
+    public required string OriginalLevelName { get; set; }
+    public required string OriginalSlotType { get; set; }
+    public required int OriginalSlotId { get; set; }
     
     public required string SmallHash { get; set; }
     public required string MediumHash { get; set; }
@@ -25,31 +26,35 @@ public class ApiGamePhotoResponse : IApiResponse, IDataConvertableFrom<ApiGamePh
     
     public required IEnumerable<ApiGamePhotoSubjectResponse> Subjects { get; set; }
     
-    public static ApiGamePhotoResponse? FromOld(GamePhoto? old, DataContext dataContext)
+    public static ApiGamePhotoResponse? FromOld(GamePhoto? old, DataContext dataContext, ApiSerializationContext serializationContext)
     {
         if (old == null) return null;
+
+        serializationContext.AddLevel(old.Level, dataContext);
+        serializationContext.AddUser(old.Publisher, dataContext);
 
         return new ApiGamePhotoResponse
         {
             PhotoId = old.PhotoId,
-            TakenAt = old.TakenAt,
-            PublishedAt = old.PublishedAt,
+            TakenAt = old.TakenAt.ToUnixTimeMilliseconds(),
+            PublishedAt = old.PublishedAt.ToUnixTimeMilliseconds(),
 
-            Publisher = ApiGameUserResponse.FromOld(old.Publisher, dataContext)!,
-            Level = ApiGameLevelResponse.FromOld(old.Level, dataContext),
+            PublisherId = old.PublisherId.ToString(),
+            LevelId = old.LevelId,
 
-            LevelName = old.OriginalLevelName,
-            LevelType = old.LevelType,
-            LevelId = old.OriginalLevelId,
+            OriginalLevelName = old.OriginalLevelName,
+            OriginalSlotType = old.LevelType,
+            OriginalSlotId = old.OriginalLevelId,
 
             SmallHash = old.SmallAsset.IsPSP ? $"psp/{old.SmallAsset.AssetHash}" : old.SmallAsset.AssetHash,
             MediumHash = old.MediumAsset.IsPSP ? $"psp/{old.MediumAsset.AssetHash}" : old.MediumAsset.AssetHash,
             LargeHash = old.LargeAsset.IsPSP ? $"psp/{old.LargeAsset.AssetHash}" : old.LargeAsset.AssetHash,
             PlanHash = old.PlanHash,
 
-            Subjects = ApiGamePhotoSubjectResponse.FromOldList(old.Subjects, dataContext),
+            Subjects = ApiGamePhotoSubjectResponse.FromOldList(old.Subjects, dataContext, serializationContext),
         };
     }
 
-    public static IEnumerable<ApiGamePhotoResponse> FromOldList(IEnumerable<GamePhoto> oldList, DataContext dataContext) => oldList.Select(old => FromOld(old, dataContext)).ToList()!;
+    public static IEnumerable<ApiGamePhotoResponse> FromOldList(IEnumerable<GamePhoto> oldList, DataContext dataContext, ApiSerializationContext serializationContext)
+        => oldList.Select(old => FromOld(old, dataContext, serializationContext)!);
 }

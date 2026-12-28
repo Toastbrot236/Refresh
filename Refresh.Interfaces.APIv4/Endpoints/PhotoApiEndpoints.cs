@@ -16,12 +16,12 @@ using Refresh.Interfaces.APIv3.Endpoints.ApiTypes.Errors;
 using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users.Photos;
 using Refresh.Interfaces.APIv3.Extensions;
 
-namespace Refresh.Interfaces.APIv3.Endpoints;
+namespace Refresh.Interfaces.APIv4.Endpoints;
 
 public class PhotoApiEndpoints : EndpointGroup
 {
     // TODO various AttribDoc reworks
-    [ApiV4UnstableEndpointAttribute("levels/id/{id}/photos"), Authentication(false)]
+    [ApiV4Endpoint("levels/id/{id}/photos"), Authentication(false)]
     [EndpointRateLimit(EndpointBucketId.ApiGetListOfPhotos)]
     public ApiListResponse<ApiGamePhotoResponse> PhotosInLevelById(RequestContext context, GameDatabaseContext database,
         IDataStore dataStore,

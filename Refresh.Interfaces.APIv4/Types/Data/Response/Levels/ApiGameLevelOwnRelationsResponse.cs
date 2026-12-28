@@ -12,9 +12,6 @@ public class ApiGameLevelOwnRelationsResponse : IApiResponse
     public required bool IsQueued { get; set; }
     public required RatingType LevelRating { get; set; }
 
-    /// <summary>
-    /// Returns the total amount of plays. Probably rename this in APIv4 for clarity.
-    /// </summary>
     public required int TotalPlayCount { get; set; }
     public required int CompletionCount { get; set; }
     public required int PhotoCount { get; set; }

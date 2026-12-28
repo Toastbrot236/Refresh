@@ -1,17 +1,18 @@
 using JetBrains.Annotations;
 using Refresh.Core.Types.Data;
 using Refresh.Database.Models.Users;
-using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Categories;
-using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Data;
-using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users.Rooms;
+using Refresh.Interfaces.APIv4.Types.Api;
+using Refresh.Interfaces.APIv4.Types.Data.Response.Misc;
 
-namespace Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users;
+namespace Refresh.Interfaces.APIv4.Types.Data.Response.Users;
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]
-public class ApiGameUserResponse : IApiResponse, IDataConvertableFrom<ApiGameUserResponse, GameUser>, IApiResultResponse
+public class ApiGameUserResponse : IApiResponse, IApiConvertableFrom<ApiGameUserResponse, GameUser>
 {
     public required string UserId { get; set; }
     public required string Username { get; set; }
+    public required string Description { get; set; }
+
     public required string IconHash { get; set; }
     public required string VitaIconHash { get; set; }
     public required string BetaIconHash { get; set; }
@@ -19,43 +20,45 @@ public class ApiGameUserResponse : IApiResponse, IDataConvertableFrom<ApiGameUse
     public required string YayFaceHash { get; set; }
     public required string BooFaceHash { get; set; }
     public required string MehFaceHash { get; set; }
-    public required string Description { get; set; }
+
     public required ApiGameLocationResponse Location { get; set; }
-    public required DateTimeOffset JoinDate { get; set; }
-    public required DateTimeOffset LastLoginDate { get; set; }
-    public required GameUserRole Role { get; set; }
+    public required long JoinedAt { get; set; }
+    public required long LastLoginAt { get; set; }
+    public required string Role { get; set; }
     
     public required ApiGameUserStatisticsResponse Statistics { get; set; }
     public required ApiGameUserOwnRelationsResponse? OwnRelations { get; set; }
-    public required ApiGameRoomResponse? ActiveRoom { get; set; }
 
     [ContractAnnotation("null => null; notnull => notnull")]
-    public static ApiGameUserResponse? FromOld(GameUser? user, DataContext dataContext)
+    public static ApiGameUserResponse? FromOld(GameUser? user, DataContext dataContext, ApiSerializationContext serializationContext)
     {
         if (user == null) return null;
         
         return new ApiGameUserResponse
         {
-            UserId = user.UserId.ToString()!,
+            UserId = user.UserId.ToString(),
             Username = user.Username,
-
-            IconHash = dataContext.GetIconFromHash(user.IconHash),
-            VitaIconHash = dataContext.GetIconFromHash(user.VitaIconHash),
-            BetaIconHash = dataContext.GetIconFromHash(user.BetaIconHash),
-            YayFaceHash = dataContext.GetIconFromHash(user.YayFaceHash),
-            BooFaceHash = dataContext.GetIconFromHash(user.BooFaceHash),
-            MehFaceHash = dataContext.GetIconFromHash(user.MehFaceHash),
-
             Description = user.Description,
-            Location = ApiGameLocationResponse.FromLocation(user.LocationX, user.LocationY)!,
-            JoinDate = user.JoinDate,
-            LastLoginDate = user.LastLoginDate,
-            Role = user.Role,
+
+            // No need to convert here, image download endpoint will take care of it
+            IconHash = user.IconHash,
+            VitaIconHash = user.VitaIconHash,
+            BetaIconHash = user.BetaIconHash,
+
+            YayFaceHash = user.YayFaceHash,
+            BooFaceHash = user.BooFaceHash,
+            MehFaceHash = user.MehFaceHash,
+
+            Location = ApiGameLocationResponse.FromLocation(user.LocationX, user.LocationY),
+            JoinedAt = user.JoinDate.ToUnixTimeMilliseconds(),
+            LastLoginAt = user.LastLoginDate.ToUnixTimeMilliseconds(),
+            Role = user.Role.ToString(),
+
             Statistics = ApiGameUserStatisticsResponse.FromOld(user, dataContext)!,
             OwnRelations = ApiGameUserOwnRelationsResponse.FromOld(user, dataContext),
-            ActiveRoom = ApiGameRoomResponse.FromOld(dataContext.Match.RoomAccessor.GetRoomByUser(user), dataContext),
         };
     }
 
-    public static IEnumerable<ApiGameUserResponse> FromOldList(IEnumerable<GameUser> oldList, DataContext dataContext) => oldList.Select(old => FromOld(old, dataContext)).ToList()!;
+    public static IEnumerable<ApiGameUserResponse> FromOldList(IEnumerable<GameUser> oldList, DataContext dataContext, ApiSerializationContext serializationContext)
+        => oldList.Select(old => FromOld(old, dataContext, serializationContext)!);
 }

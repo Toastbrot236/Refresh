@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Refresh.Core.Types.Data;
 using Refresh.Database.Models.Users;
 
-namespace Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users;
+namespace Refresh.Interfaces.APIv4.Types.Data.Response.Users;
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]
 public class ApiGameUserStatisticsResponse: IApiResponse, IDataConvertableFrom<ApiGameUserStatisticsResponse, GameUser>
@@ -30,5 +30,6 @@ public class ApiGameUserStatisticsResponse: IApiResponse, IDataConvertableFrom<A
         };
     }
     
-    public static IEnumerable<ApiGameUserStatisticsResponse> FromOldList(IEnumerable<GameUser> oldList, DataContext dataContext) => oldList.Select(old => FromOld(old, dataContext)).ToList()!;
+    public static IEnumerable<ApiGameUserStatisticsResponse> FromOldList(IEnumerable<GameUser> oldList, DataContext dataContext)
+        => oldList.Select(old => FromOld(old, dataContext)!);
 }

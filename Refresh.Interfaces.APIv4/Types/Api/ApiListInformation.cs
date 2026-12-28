@@ -1,4 +1,4 @@
-namespace Refresh.Interfaces.APIv3.Endpoints.ApiTypes;
+namespace Refresh.Interfaces.APIv4.Types.Api;
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]
 public class ApiListInformation

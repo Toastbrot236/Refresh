@@ -1,8 +1,7 @@
 using Refresh.Core.Types.Data;
-using Refresh.Core.Types.Relations;
 using Refresh.Database.Models.Users;
 
-namespace Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users;
+namespace Refresh.Interfaces.APIv4.Types.Data.Response.Users;
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]
 public class ApiGameUserOwnRelationsResponse : IApiResponse

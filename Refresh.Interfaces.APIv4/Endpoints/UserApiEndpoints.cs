@@ -23,13 +23,13 @@ using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Request;
 using Refresh.Interfaces.APIv3.Endpoints.DataTypes.Response.Users;
 using Refresh.Interfaces.APIv3.Extensions;
 
-namespace Refresh.Interfaces.APIv3.Endpoints;
+namespace Refresh.Interfaces.APIv4.Endpoints;
 
 public class UserApiEndpoints : EndpointGroup
 {
-    [ApiV3Endpoint("users/uuid/{uuid}")]
-    [ApiV3Endpoint("users/name/{username}")]
-    [ApiV3Endpoint("users/username/{username}")]
+    [ApiV4Endpoint("users/uuid/{uuid}")]
+    [ApiV4Endpoint("users/name/{username}")]
+    [ApiV4Endpoint("users/username/{username}")]
     [Authentication(false)]
     [EndpointRateLimit(EndpointBucketId.ApiGetSingleUser)]
     public ApiResponse<ApiGameUserResponse> GetUser(RequestContext context, GameDatabaseContext database,
@@ -42,7 +42,7 @@ public class UserApiEndpoints : EndpointGroup
         return ApiGameUserResponse.FromOld(user, dataContext);
     }
     
-    [ApiV3Endpoint("users/me"), MinimumRole(GameUserRole.Restricted)]
+    [ApiV4Endpoint("users/me"), MinimumRole(GameUserRole.Restricted)]
     [EndpointRateLimit(EndpointBucketId.ApiGetOwnUser)]
     public ApiResponse<ApiExtendedGameUserResponse> GetMyUser(RequestContext context, GameUser? user,
         GameDatabaseContext database, IDataStore dataStore, DataContext dataContext)
