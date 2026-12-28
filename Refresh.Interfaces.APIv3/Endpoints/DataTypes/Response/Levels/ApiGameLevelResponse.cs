@@ -27,8 +27,8 @@ public class ApiGameLevelResponse : IApiResponse, IDataConvertableFrom<ApiGameLe
     public required string RootLevelHash { get; set; }
     public TokenGame GameVersion { get; set; }
     
-    public required long PublishDate { get; set; }
-    public required long UpdateDate { get; set; }
+    public required DateTimeOffset PublishDate { get; set; }
+    public required DateTimeOffset UpdateDate { get; set; }
     
     public required int MinPlayers { get; set; }
     public required int MaxPlayers { get; set; }
@@ -47,7 +47,7 @@ public class ApiGameLevelResponse : IApiResponse, IDataConvertableFrom<ApiGameLe
     
     public required int UniquePlays { get; set; }
     public required bool TeamPicked { get; set; }
-    public required long? DateTeamPicked { get; set; }
+    public required DateTimeOffset? DateTeamPicked { get; set; }
     public required GameLevelType LevelType { get; set; }
     public required GameSlotType SlotType { get; set; }
     public required bool IsLocked { get; set; }
