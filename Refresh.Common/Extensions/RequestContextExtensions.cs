@@ -34,6 +34,9 @@ public static class RequestContextExtensions
     public static bool IsApi(this RequestContext context) => context.Url.AbsolutePath.StartsWith("/api/");
 
     [Pure]
+    public static bool IsGame(this RequestContext context) => context.Url.AbsolutePath.StartsWith("/lbp/");
+
+    [Pure]
     public static bool IsPatchworkVersionValid(this RequestContext context, int requiredMajor, int requiredMinor, bool allowNoJoinKeyMarker = false)
     {
         ReadOnlySpan<char> userAgent = context.RequestHeaders.Get("User-Agent").AsSpan();

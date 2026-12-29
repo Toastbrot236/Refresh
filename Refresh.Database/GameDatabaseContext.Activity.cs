@@ -12,47 +12,39 @@ public partial class GameDatabaseContext // Activity
 {
     private IEnumerable<Event> GetEvents(ActivityQueryParameters parameters)
     {
-        if (parameters.Timestamp == 0) 
-            parameters.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-        if (parameters.EndTimestamp == 0)
-            parameters.EndTimestamp = DateTimeOffset.UtcNow.Subtract(TimeSpan.FromDays(30.5 * 3)).ToUnixTimeMilliseconds();
-
-        DateTimeOffset timestamp = DateTimeOffset.FromUnixTimeMilliseconds(parameters.Timestamp);
-        DateTimeOffset endTimestamp = DateTimeOffset.FromUnixTimeMilliseconds(parameters.EndTimestamp);
-
         // DO NOT USE INCLUDE ON THIS QUERY
         // this will severely hurt performance as postgres will not use the index efficiently due to the joins
         IEnumerable<Event> query = this.Events
-            .Where(e => e.Timestamp < timestamp && e.Timestamp >= endTimestamp);
+            .Where(e => e.Timestamp < parameters.Timestamp && (parameters.EndTimestamp == null || e.Timestamp >= parameters.EndTimestamp));
 
-        if (parameters is { ExcludeMyLevels: true, User: not null })
+        if (parameters is { ExcludeMyLevels: true, RequestingUser: not null })
         {
             //Filter the query to events which either arent level related, or which the level publisher is not the user
             query = query // TODO: This part of the query can still be more optimized
                 .ToArray() // this instead of AsEnumerable avoids a NpgsqlOperationInProgressException
-                .Where(e => e.StoredDataType != EventDataType.Level || (e.StoredSequentialId != null && this.GetLevelById(e.StoredSequentialId.Value)?.Publisher?.UserId != parameters.User.UserId));
+                .Where(e => e.StoredDataType != EventDataType.Level || (e.StoredSequentialId != null
+                    && this.GetLevelById(e.StoredSequentialId.Value)?.Publisher?.UserId != parameters.RequestingUser.UserId));
         }
         
-        if (parameters is { ExcludeFriends: true, User: not null })
+        if (parameters is { ExcludeFriends: true, RequestingUser: not null })
         {
-            List<ObjectId?> userFriends = this.GetUsersMutuals(parameters.User).Select(u => (ObjectId?)u.UserId).ToList();
+            List<ObjectId?> userFriends = this.GetUsersMutuals(parameters.RequestingUser).Select(u => (ObjectId?)u.UserId).ToList();
 
             // Filter the query to events which do not contain friends
             query = query.Where(e => (e.StoredDataType != EventDataType.User || !userFriends.Contains(e.StoredObjectId)) &&
                                                                                !userFriends.Contains(e.UserId));
         }
 
-        if (parameters is { ExcludeFavouriteUsers: true, User: not null })
+        if (parameters is { ExcludeFavouriteUsers: true, RequestingUser: not null })
         {
-            List<GameUser> favouriteUsers = this.GetUsersFavouritedByUser(parameters.User, 0, 1000).Items.ToList();
+            List<GameUser> favouriteUsers = this.GetUsersFavouritedByUser(parameters.RequestingUser, 0, 1000).Items.ToList();
             
             query = query.Where(e => favouriteUsers.All(r => r.UserId != e.UserId && (e.StoredDataType != EventDataType.User || r.UserId != e.StoredObjectId))); 
         }
 
-        if (parameters is { ExcludeMyself: true, User: not null })
+        if (parameters is { ExcludeMyself: true, RequestingUser: not null })
         {
-            query = query.Where(e => e.UserId != parameters.User.UserId && (e.StoredDataType != EventDataType.User || e.StoredObjectId != parameters.User.UserId));  
+            query = query.Where(e => e.UserId != parameters.RequestingUser.UserId && (e.StoredDataType != EventDataType.User || e.StoredObjectId != parameters.RequestingUser.UserId));  
         }
 
         return query;
@@ -60,9 +52,6 @@ public partial class GameDatabaseContext // Activity
 
     private DatabaseActivityPage GetRecentActivity(IEnumerable<Event> eventQuery, ActivityQueryParameters parameters)
     {
-        if (parameters.Timestamp == 0) 
-            parameters.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
         // step 1: gather event ids
         List<ObjectId> eventIds = eventQuery
             .OrderByDescending(e => e.Timestamp)
@@ -105,14 +94,14 @@ public partial class GameDatabaseContext // Activity
     {
         IEnumerable<Event> query = this.GetEvents(parameters);
 
-        if (parameters.User != null)
+        if (parameters.RequestingUser != null)
         {
-            List<ObjectId?> favouriteUsers = this.GetUsersFavouritedByUser(parameters.User, 0, 1000).Items.Select(f => (ObjectId?)f.UserId).ToList();
-            List<ObjectId?> userFriends = this.GetUsersMutuals(parameters.User).Select(u => (ObjectId?)u.UserId).ToList();
+            List<ObjectId?> favouriteUsers = this.GetUsersFavouritedByUser(parameters.RequestingUser, 0, 1000).Items.Select(f => (ObjectId?)f.UserId).ToList();
+            List<ObjectId?> userFriends = this.GetUsersMutuals(parameters.RequestingUser).Select(u => (ObjectId?)u.UserId).ToList();
 
             query = query.Where(e =>
-                e.UserId == parameters.User.UserId ||
-                e.StoredObjectId == parameters.User.UserId ||
+                e.UserId == parameters.RequestingUser.UserId ||
+                e.StoredObjectId == parameters.RequestingUser.UserId ||
                 favouriteUsers.Contains(e.UserId) ||
                 favouriteUsers.Contains(e.StoredObjectId) ||
                 userFriends.Contains(e.UserId) ||
@@ -141,12 +130,10 @@ public partial class GameDatabaseContext // Activity
     }
     
     [Pure]
-    public DatabaseActivityPage GetRecentActivityFromUser(ActivityQueryParameters parameters)
+    public DatabaseActivityPage GetRecentActivityFromUser(GameUser targetUser, ActivityQueryParameters parameters)
     {
-        Debug.Assert(parameters.User != null);
-
         IEnumerable<Event> events = this.GetEvents(parameters)
-            .Where(e => e.UserId == parameters.User.UserId);
+            .Where(e => e.UserId == targetUser.UserId);
         
         return GetRecentActivity(events, parameters);
     }

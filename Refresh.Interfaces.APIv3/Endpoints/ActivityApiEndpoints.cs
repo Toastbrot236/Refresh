@@ -2,6 +2,7 @@ using AttribDoc.Attributes;
 using Bunkum.Core;
 using Bunkum.Core.Endpoints;
 using Bunkum.Core.Storage;
+using Refresh.Common.Time;
 using Refresh.Core.Configuration;
 using Refresh.Core.RateLimits.EndpointRateLimiting;
 using Refresh.Core.Types.Data;
@@ -28,76 +29,38 @@ public class ActivityApiEndpoints : EndpointGroup
     [DocError(typeof(ApiValidationError), ApiValidationError.NumberParseErrorWhen)]
     [EndpointRateLimit(EndpointBucketId.ApiGetActivityPage)]
     public ApiResponse<ApiActivityPageResponse> GetRecentActivity(RequestContext context, GameServerConfig config, GameDatabaseContext database,
-        GameUser? user, IDataStore dataStore, DataContext dataContext)
+        GameUser? user, IDataStore dataStore, DataContext dataContext, IDateTimeProvider timeProvider)
     {
         if (!config.PermitShowingOnlineUsers)
             return ApiActivityPageResponse.Empty;
 
-        long timestamp = 0;
-        
-        bool excludeMyLevels = bool.Parse(context.QueryString["excludeMyLevels"] ?? "false");
-        bool excludeFriends = bool.Parse(context.QueryString["excludeFriends"] ?? "false");
-        bool excludeFavouriteUsers = bool.Parse(context.QueryString["excludeFavouriteUsers"] ?? "false");
-        bool excludeMyself = bool.Parse(context.QueryString["excludeMyself"] ?? "false");
+        ActivityQueryParameters? parameters = ActivityQueryParameters.FromRequest(context, timeProvider, user);
+        if (parameters == null) return ApiValidationError.NumberParseError;
 
-        string? tsStr = context.QueryString["timestamp"];
-        if (tsStr != null && !long.TryParse(tsStr, out timestamp)) return ApiValidationError.NumberParseError;
-        
-        (int skip, int count) = context.GetPageData();
-
-        DatabaseActivityPage page = database.GetGlobalRecentActivityPage(new ActivityQueryParameters
-        {
-            Timestamp = timestamp,
-            Count = count,
-            Skip = skip,
-            User = user,
-            ExcludeFriends = excludeFriends,
-            ExcludeMyLevels = excludeMyLevels,
-            ExcludeFavouriteUsers = excludeFavouriteUsers,
-            ExcludeMyself = excludeMyself,
-        });
+        DatabaseActivityPage page = database.GetGlobalRecentActivityPage(parameters.Value);
         return ApiActivityPageResponse.FromOld(page, dataContext);
     }
     
     [ApiV3Endpoint("levels/id/{id}/activity"), Authentication(false)]
     [DocUsesPageData, DocSummary("Fetch a list of recent happenings for a particular level")]
     [DocQueryParam("timestamp", "A timestamp in unix seconds, used to search backwards")]
+    [DocError(typeof(ApiNotFoundError), ApiNotFoundError.LevelMissingErrorWhen)]
     [DocError(typeof(ApiValidationError), ApiValidationError.NumberParseErrorWhen)]
-    [DocError(typeof(ApiNotFoundError), "The level could not be found")]
     [EndpointRateLimit(EndpointBucketId.ApiGetActivityPage)]
     public ApiResponse<ApiActivityPageResponse> GetRecentActivityForLevel(RequestContext context,
         GameServerConfig config, GameDatabaseContext database, IDataStore dataStore, GameUser? user,
-        [DocSummary("The ID of the level")] int id, DataContext dataContext)
+        [DocSummary("The ID of the level")] int id, DataContext dataContext, IDateTimeProvider timeProvider)
     {
         if (!config.PermitShowingOnlineUsers)
             return ApiActivityPageResponse.Empty;
 
-        long timestamp = 0;
-        
-        bool excludeMyLevels = bool.Parse(context.QueryString["excludeMyLevels"] ?? "false");
-        bool excludeFriends = bool.Parse(context.QueryString["excludeFriends"] ?? "false");
-        bool excludeFavouriteUsers = bool.Parse(context.QueryString["excludeFavouriteUsers"] ?? "false");
-        bool excludeMyself = bool.Parse(context.QueryString["excludeMyself"] ?? "false");
-
-        string? tsStr = context.QueryString["timestamp"];
-        if (tsStr != null && !long.TryParse(tsStr, out timestamp)) return ApiValidationError.NumberParseError;
-
         GameLevel? level = database.GetLevelById(id);
-        if (level == null) return ApiNotFoundError.Instance;
-        
-        (int skip, int count) = context.GetPageData();
+        if (level == null) return ApiNotFoundError.LevelMissingError;
 
-        DatabaseActivityPage page = database.GetRecentActivityForLevel(level, new ActivityQueryParameters
-        {
-            Timestamp = timestamp,
-            Skip = skip,
-            Count = count,
-            User = user,
-            ExcludeFriends = excludeFriends,
-            ExcludeMyLevels = excludeMyLevels,
-            ExcludeFavouriteUsers = excludeFavouriteUsers,
-            ExcludeMyself = excludeMyself,
-        });
+        ActivityQueryParameters? parameters = ActivityQueryParameters.FromRequest(context, timeProvider, user);
+        if (parameters == null) return ApiValidationError.NumberParseError;
+
+        DatabaseActivityPage page = database.GetRecentActivityForLevel(level, parameters.Value);
         return ApiActivityPageResponse.FromOld(page, dataContext);
     }
     
@@ -107,43 +70,23 @@ public class ActivityApiEndpoints : EndpointGroup
     [Authentication(false)]
     [DocUsesPageData, DocSummary("Fetch a list of recent happenings for a particular user")]
     [DocQueryParam("timestamp", "A timestamp in unix seconds, used to search backwards")]
+    [DocError(typeof(ApiNotFoundError), ApiNotFoundError.UserMissingErrorWhen)]
     [DocError(typeof(ApiValidationError), ApiValidationError.NumberParseErrorWhen)]
-    [DocError(typeof(ApiNotFoundError), "The user could not be found")]
     [EndpointRateLimit(EndpointBucketId.ApiGetActivityPage)]
     public ApiResponse<ApiActivityPageResponse> GetRecentActivityForUser(RequestContext context,
         GameServerConfig config, GameDatabaseContext database, DataContext dataContext,
-        string? uuid, string? username)
+        string? uuid, string? username, IDateTimeProvider timeProvider, GameUser? user)
     {
         if (!config.PermitShowingOnlineUsers)
             return ApiActivityPageResponse.Empty;
-
-        // TODO dedupe
-        long timestamp = 0;
         
-        bool excludeMyLevels = bool.Parse(context.QueryString["excludeMyLevels"] ?? "false");
-        bool excludeFriends = bool.Parse(context.QueryString["excludeFriends"] ?? "false");
-        bool excludeFavouriteUsers = bool.Parse(context.QueryString["excludeFavouriteUsers"] ?? "false");
-        bool excludeMyself = bool.Parse(context.QueryString["excludeMyself"] ?? "false");
+        GameUser? targetUser = database.GetUserByUuidOrUsername(uuid, username);
+        if (targetUser == null) return ApiNotFoundError.UserMissingError;
 
-        string? tsStr = context.QueryString["timestamp"];
-        if (tsStr != null && !long.TryParse(tsStr, out timestamp)) return ApiValidationError.NumberParseError;
-        
-        GameUser? user = database.GetUserByUuidOrUsername(uuid, username);
-        if (user == null) return ApiNotFoundError.Instance;
-        
-        (int skip, int count) = context.GetPageData();
+        ActivityQueryParameters? parameters = ActivityQueryParameters.FromRequest(context, timeProvider, user);
+        if (parameters == null) return ApiValidationError.NumberParseError;
 
-        DatabaseActivityPage page = database.GetRecentActivityFromUser(new ActivityQueryParameters
-        {
-            Timestamp = timestamp,
-            Skip = skip,
-            Count = count,
-            User = user,
-            ExcludeFriends = excludeFriends,
-            ExcludeMyLevels = excludeMyLevels,
-            ExcludeFavouriteUsers = excludeFavouriteUsers,
-            ExcludeMyself = excludeMyself,
-        });
+        DatabaseActivityPage page = database.GetRecentActivityFromUser(targetUser, parameters.Value);
         return ApiActivityPageResponse.FromOld(page, dataContext);
     }
 }

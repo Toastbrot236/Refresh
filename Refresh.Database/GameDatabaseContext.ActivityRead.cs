@@ -9,6 +9,7 @@ namespace Refresh.Database;
 
 public partial class GameDatabaseContext // ActivityRead
 {
+    // TODO these are bad, we should try to use EF10's Join methods to avoid as many DB calls as possible
     public GameUser? GetUserFromEvent(Event e)
     {
         if (e.StoredDataType != EventDataType.User)

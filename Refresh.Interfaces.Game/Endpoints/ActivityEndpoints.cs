@@ -31,36 +31,15 @@ public class ActivityEndpoints : EndpointGroup
     [NullStatusCode(BadRequest)]
     [MinimumRole(GameUserRole.Restricted)]
     public SerializedActivityPage? GetRecentActivity(RequestContext context, GameServerConfig config, GameDatabaseContext database, GameUser? user,
-        DataContext dataContext)
+        DataContext dataContext, IDateTimeProvider timeProvider)
     {
         if (!config.PermitShowingOnlineUsers)
             return null;
         
-        long timestamp = 0;
-        long endTimestamp = 0;
+        ActivityQueryParameters? parameters = ActivityQueryParameters.FromRequest(context, timeProvider, user);
+        if (parameters == null) return null;
 
-        bool excludeMyLevels = bool.Parse(context.QueryString["excludeMyLevels"] ?? "false");
-        bool excludeFriends = bool.Parse(context.QueryString["excludeFriends"] ?? "false");
-        bool excludeFavouriteUsers = bool.Parse(context.QueryString["excludeFavouriteUsers"] ?? "false");
-        bool excludeMyself = bool.Parse(context.QueryString["excludeMyself"] ?? "false");
-
-        string? tsStr = context.QueryString["timestamp"];
-        string? tsEndStr = context.QueryString["endTimestamp"];
-        if (tsStr != null && !long.TryParse(tsStr, out timestamp)) return null;
-        if (tsEndStr != null && !long.TryParse(tsEndStr, out endTimestamp)) return null;
-
-        if (endTimestamp == 0) endTimestamp = timestamp - 86400000 * 7; // 1 week
-
-        return SerializedActivityPage.FromOld(database.GetUserRecentActivity(new ActivityQueryParameters
-        {
-            Timestamp = timestamp,
-            EndTimestamp = endTimestamp,
-            ExcludeFriends = excludeFriends,
-            ExcludeMyLevels = excludeMyLevels,
-            ExcludeFavouriteUsers = excludeFavouriteUsers,
-            ExcludeMyself = excludeMyself,
-            User = user,
-        }), dataContext);
+        return SerializedActivityPage.FromOld(database.GetUserRecentActivity(parameters.Value), dataContext);
     }
 
     [GameEndpoint("stream/slot/{type}/{id}", ContentType.Xml)]

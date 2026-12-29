@@ -19,8 +19,8 @@ public class DiscordIntegrationJob : RepeatingJob
     private readonly string _externalUrl;
     private readonly DiscordWebhookClient _client;
 
-    private long _lastTimestamp;
-    private static long Now => DateTimeOffset.Now.ToUnixTimeMilliseconds();
+    private DateTimeOffset _lastTimestamp;
+    private static DateTimeOffset Now => DateTimeOffset.Now;
     protected override int Interval => this._config.DiscordWorkerFrequencySeconds * 1000; // 60 seconds by default
 
     public DiscordIntegrationJob(IntegrationConfig config, GameServerConfig gameConfig)
