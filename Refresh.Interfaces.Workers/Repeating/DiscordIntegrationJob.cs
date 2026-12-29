@@ -112,8 +112,8 @@ public class DiscordIntegrationJob : RepeatingJob
         if (!activity.Items.Any()) return;
 
         this._lastTimestamp = activity.Items
-            .Select(e => e.Timestamp.ToUnixTimeMilliseconds())
-            .Max() + 1;
+            .Select(e => e.Timestamp)
+            .Max().AddMilliseconds(1);
 
         IEnumerable<Embed> embeds = activity.Items
             .Reverse() // events are descending
