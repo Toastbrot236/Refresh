@@ -60,7 +60,7 @@ public struct ActivityQueryParameters
             ExcludeFriends = bool.Parse(context.QueryString["excludeFriends"] ?? "false"),
             ExcludeFavouriteUsers = bool.Parse(context.QueryString["excludeFavouriteUsers"] ?? "false"),
             ExcludeMyself = bool.Parse(context.QueryString["excludeMyself"] ?? "false"),
-            Count = count,
+            Count = Math.Min(count, 50), // For now, only allow 50 max until we optimize activity fetching more
             Skip = skip,
             Timestamp = startTimestamp,
             EndTimestamp = endTimestamp,
