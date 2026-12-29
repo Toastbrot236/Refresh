@@ -276,7 +276,7 @@ public partial class GameDatabaseContext // Leaderboard
             .ToArray();
 
         this.GameScores.RemoveRange(s => s.PublisherId == user.UserId);
-        this.Events.RemoveRange(s => s.StoredDataType == EventDataType.Score && s.UserId == user.UserId);
+        this.Events.RemoveRange(s => s.ObjectScoreId != null && s.UserId == user.UserId);
         this.SaveChanges();
 
         foreach (GameScore score in scores)

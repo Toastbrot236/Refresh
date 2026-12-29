@@ -120,7 +120,7 @@ public class DatabaseActivityPage
 
     private void GenerateUserGroups(IReadOnlyCollection<Event> events)
     {
-        foreach (Event @event in events.Where(e => e.StoredDataType == EventDataType.User))
+        foreach (Event @event in events.Where(e => e.ObjectUser != null))
         {
             GameUser user = this.Users.First(u => u.UserId == @event.ObjectUserId);
             
@@ -131,7 +131,7 @@ public class DatabaseActivityPage
     
     private void GenerateLevelGroups(IReadOnlyCollection<Event> events)
     {
-        foreach (Event @event in events.Where(e => e.StoredDataType is EventDataType.Level or EventDataType.Photo))
+        foreach (Event @event in events.Where(e => e.ObjectLevel != null || e.ObjectPhoto != null))
         {
             int levelId = 0;
             GameLevel? level = null;

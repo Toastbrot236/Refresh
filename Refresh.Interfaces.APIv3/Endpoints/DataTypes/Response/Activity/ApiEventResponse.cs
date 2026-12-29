@@ -18,13 +18,20 @@ public class ApiEventResponse : IApiResponse, IDataConvertableFrom<ApiEventRespo
     {
         if (old == null) return null;
 
+        // To not break compatibility
+        EventDataType dataType = old.ObjectLevelId != null ? EventDataType.Level
+        : old.ObjectUserId != null ? EventDataType.User
+        : old.ObjectPhotoId != null ? EventDataType.Photo
+        : old.ObjectScoreId != null ? EventDataType.Score
+        : throw new InvalidDataException($"Unknown EventDataType for event {old.EventId}, type {old.EventType}, created by {old.User}!");
+
         return new ApiEventResponse
         {
             EventId = old.EventId.ToString()!,
             EventType = (int)old.EventType,
             UserId = old.User.UserId.ToString()!,
             OccurredAt = old.Timestamp,
-            StoredDataType = old.StoredDataType,
+            StoredDataType = dataType,
             StoredSequentialId = old.ObjectLevelId ?? old.ObjectPhotoId,
             StoredObjectId = old.ObjectUserId?.ToString() ?? old.ObjectScoreId.ToString(),
         };

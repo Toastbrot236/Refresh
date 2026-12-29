@@ -39,11 +39,6 @@ public partial class Event
     
     [XmlElement("timestamp")]
     public DateTimeOffset Timestamp { get; set; }
-    
-    /// <summary>
-    /// The type of data that this event is referencing.
-    /// </summary>
-    public EventDataType StoredDataType { get; set; }
 
     #nullable enable
 

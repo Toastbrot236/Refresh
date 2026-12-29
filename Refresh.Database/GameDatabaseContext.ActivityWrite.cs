@@ -16,7 +16,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelUpload,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectLevelId = level.LevelId,
@@ -34,7 +33,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelFavourite,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectLevelId = level.LevelId,
@@ -52,7 +50,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelUnfavourite,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectLevelId = level.LevelId,
@@ -70,7 +67,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.UserFavourite,
-            StoredDataType = EventDataType.User,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectUserId = user.UserId,
@@ -88,7 +84,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.UserUnfavourite,
-            StoredDataType = EventDataType.User,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectUserId = user.UserId,
@@ -106,7 +101,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelPlay,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectLevelId = level.LevelId,
@@ -124,7 +118,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelTag,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectLevelId = level.LevelId,
@@ -142,7 +135,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelTeamPick,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectLevelId = level.LevelId,
@@ -162,7 +154,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelRate,
-            StoredDataType = EventDataType.RateLevelRelation,
             Timestamp = this._time.Now,
             User = userFrom,
             StoredObjectId = relation.RateLevelRelationId,
@@ -183,7 +174,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelReview,
-            StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
             StoredSequentialId = level.LevelId,
@@ -202,7 +192,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.LevelScore,
-            StoredDataType = EventDataType.Score,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectScoreId = score.ScoreId,
@@ -217,7 +206,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.PhotoUpload,
-            StoredDataType = EventDataType.Photo,
             Timestamp = this._time.Now,
             User = userFrom,
             ObjectPhotoId = photo.PhotoId,
@@ -235,7 +223,6 @@ public partial class GameDatabaseContext // ActivityWrite
         Event e = new()
         {
             EventType = EventType.UserFirstLogin,
-            StoredDataType = EventDataType.User,
             Timestamp = this._time.Now,
             User = user,
             ObjectUserId = user.UserId,
