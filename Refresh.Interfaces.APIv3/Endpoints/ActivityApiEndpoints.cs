@@ -25,7 +25,8 @@ public class ActivityApiEndpoints : EndpointGroup
     // it's recent activity so i'm lazy
     [ApiV3Endpoint("activity"), Authentication(false)]
     [DocUsesPageData, DocSummary("Fetch a list of recent happenings on the server.")]
-    [DocQueryParam("timestamp", "A timestamp in unix seconds, used to search backwards.")]
+    [DocQueryParam("timestamp", SharedParamDescriptions.ActivityStartTimestampParam)]
+    [DocQueryParam("endTimestamp", SharedParamDescriptions.ActivityEndTimestampParam)]
     [DocError(typeof(ApiValidationError), ApiValidationError.NumberParseErrorWhen)]
     [EndpointRateLimit(EndpointBucketId.ApiGetActivityPage)]
     public ApiResponse<ApiActivityPageResponse> GetRecentActivity(RequestContext context, GameServerConfig config, GameDatabaseContext database,
@@ -43,7 +44,8 @@ public class ActivityApiEndpoints : EndpointGroup
     
     [ApiV3Endpoint("levels/id/{id}/activity"), Authentication(false)]
     [DocUsesPageData, DocSummary("Fetch a list of recent happenings for a particular level")]
-    [DocQueryParam("timestamp", "A timestamp in unix seconds, used to search backwards")]
+    [DocQueryParam("timestamp", SharedParamDescriptions.ActivityStartTimestampParam)]
+    [DocQueryParam("endTimestamp", SharedParamDescriptions.ActivityEndTimestampParam)]
     [DocError(typeof(ApiNotFoundError), ApiNotFoundError.LevelMissingErrorWhen)]
     [DocError(typeof(ApiValidationError), ApiValidationError.NumberParseErrorWhen)]
     [EndpointRateLimit(EndpointBucketId.ApiGetActivityPage)]
@@ -69,7 +71,8 @@ public class ActivityApiEndpoints : EndpointGroup
     [ApiV3Endpoint("users/username/{username}/activity")]
     [Authentication(false)]
     [DocUsesPageData, DocSummary("Fetch a list of recent happenings for a particular user")]
-    [DocQueryParam("timestamp", "A timestamp in unix seconds, used to search backwards")]
+    [DocQueryParam("timestamp", SharedParamDescriptions.ActivityStartTimestampParam)]
+    [DocQueryParam("endTimestamp", SharedParamDescriptions.ActivityEndTimestampParam)]
     [DocError(typeof(ApiNotFoundError), ApiNotFoundError.UserMissingErrorWhen)]
     [DocError(typeof(ApiValidationError), ApiValidationError.NumberParseErrorWhen)]
     [EndpointRateLimit(EndpointBucketId.ApiGetActivityPage)]
