@@ -166,11 +166,8 @@ public partial class GameDatabaseContext // Photos
 
         this.WriteEnsuringStatistics(photo.Publisher, () =>
         {
-            IQueryable<Event> photoEvents = this.Events
-                .Where(e => e.StoredDataType == EventDataType.Photo && e.StoredSequentialId == photo.PhotoId);
-                
             // Remove all events referencing the photo
-            this.Events.RemoveRange(photoEvents);
+            this.Events.RemoveRange(e => e.ObjectPhotoId != null && e.ObjectPhotoId == photo.PhotoId);
 
             // Remove all subjects
             this.GamePhotoSubjects.RemoveRange(s => s.PhotoId == photo.PhotoId);

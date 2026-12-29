@@ -19,7 +19,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = level.LevelId,
+            ObjectLevelId = level.LevelId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -37,7 +37,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = level.LevelId,
+            ObjectLevelId = level.LevelId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -55,7 +55,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = level.LevelId,
+            ObjectLevelId = level.LevelId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -73,7 +73,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.User,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredObjectId = user.UserId,
+            ObjectUserId = user.UserId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -91,7 +91,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.User,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredObjectId = user.UserId,
+            ObjectUserId = user.UserId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -109,7 +109,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = level.LevelId,
+            ObjectLevelId = level.LevelId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -127,7 +127,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = level.LevelId,
+            ObjectLevelId = level.LevelId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -145,7 +145,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Level,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = level.LevelId,
+            ObjectLevelId = level.LevelId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -155,6 +155,8 @@ public partial class GameDatabaseContext // ActivityWrite
     /// <summary>
     /// Creates a new LevelRate event from a <see cref='RateLevelRelation'/>, and adds it to the event list.
     /// </summary>
+    // TODO actually track rate relation ID in event once we start using this
+    /*
     public Event CreateRateLevelEvent(GameUser userFrom, RateLevelRelation relation)
     {
         Event e = new()
@@ -169,10 +171,13 @@ public partial class GameDatabaseContext // ActivityWrite
         this.Write(() => this.Events.Add(e));
         return e;
     }
+    */
 
     /// <summary>
     /// Creates a new LevelReview event from a <see cref='GameLevel'/>, and adds it to the event list.
     /// </summary>
+    // TODO actually track review ID in event once we start using this
+    /*
     public Event CreateLevelReviewEvent(GameUser userFrom, GameLevel level)
     {
         Event e = new()
@@ -187,6 +192,7 @@ public partial class GameDatabaseContext // ActivityWrite
         this.Write(() => this.Events.Add(e));
         return e;
     }
+    */
 
     /// <summary>
     /// Creates a new LevelScore event from a <see cref='GameScore'/>, and adds it to the event list.
@@ -199,7 +205,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Score,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredObjectId = score.ScoreId,
+            ObjectScoreId = score.ScoreId,
         };
 
         this.Write(() => this.Events.Add(e));
@@ -214,7 +220,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.Photo,
             Timestamp = this._time.Now,
             User = userFrom,
-            StoredSequentialId = photo.PhotoId,
+            ObjectPhotoId = photo.PhotoId,
         };
         
         this.Write(() => this.Events.Add(e));
@@ -232,7 +238,7 @@ public partial class GameDatabaseContext // ActivityWrite
             StoredDataType = EventDataType.User,
             Timestamp = this._time.Now,
             User = user,
-            StoredObjectId = user.UserId,
+            ObjectUserId = user.UserId,
         };
 
         this.TrackUserAsUnchanged(user);

@@ -254,11 +254,8 @@ public partial class GameDatabaseContext // Leaderboard
     }
     
     public void DeleteScore(GameScore score)
-    {
-        IQueryable<Event> scoreEvents = this.Events
-            .Where(e => e.StoredDataType == EventDataType.Score && e.StoredObjectId == score.ScoreId);
-        
-        this.Events.RemoveRange(scoreEvents);
+    {   
+        this.Events.RemoveRange(e => e.ObjectScoreId != null && e.ObjectScoreId == score.ScoreId);
         this.GameScores.Remove(score);
         this.SaveChanges();
 

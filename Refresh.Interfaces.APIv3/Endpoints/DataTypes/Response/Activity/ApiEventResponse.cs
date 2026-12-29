@@ -25,8 +25,8 @@ public class ApiEventResponse : IApiResponse, IDataConvertableFrom<ApiEventRespo
             UserId = old.User.UserId.ToString()!,
             OccurredAt = old.Timestamp,
             StoredDataType = old.StoredDataType,
-            StoredSequentialId = old.StoredSequentialId,
-            StoredObjectId = old.StoredObjectId?.ToString(),
+            StoredSequentialId = old.ObjectLevelId ?? old.ObjectPhotoId,
+            StoredObjectId = old.ObjectUserId?.ToString() ?? old.ObjectScoreId.ToString(),
         };
     }
 

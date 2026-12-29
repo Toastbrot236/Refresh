@@ -40,18 +40,10 @@ public class DiscordIntegrationJob : RepeatingJob
     {
         EmbedBuilder embed = new();
 
-        GameLevel? level = @event.StoredDataType == EventDataType.Level ? 
-            context.Database.GetLevelById(@event.StoredSequentialId!.Value)
-            : null;
-        GameUser? user = @event.StoredDataType == EventDataType.User ? 
-            context.Database.GetUserByObjectId(@event.StoredObjectId)
-            : null;
-        GameScore? score = @event.StoredDataType == EventDataType.Score ? 
-            context.Database.GetScoreByObjectId(@event.StoredObjectId)
-            : null;
-        GamePhoto? photo = @event.StoredDataType == EventDataType.Photo ? 
-            context.Database.GetPhotoFromEvent(@event)
-            : null;
+        GameLevel? level = @event.ObjectLevel;
+        GameUser? user = @event.ObjectUser;
+        GameScore? score = @event.ObjectScore;
+        GamePhoto? photo = @event.ObjectPhoto;
         
         if (photo != null)
             level = photo.Level;

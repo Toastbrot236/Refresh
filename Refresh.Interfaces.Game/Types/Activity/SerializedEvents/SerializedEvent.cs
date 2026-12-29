@@ -31,25 +31,10 @@ public abstract class SerializedEvent : IDataConvertableFrom<SerializedEvent, Ev
         if (old == null)
             return null;
 
-        GameUser? user = null;
-        GameLevel? level = null;
-        GameScore? score = null;
-        GamePhoto? photo = null;
-
-        if (old.StoredDataType == EventDataType.User)
-            user = dataContext.Database.GetUserFromEvent(old);
-        else if (old.StoredDataType == EventDataType.Level)
-            level = dataContext.Database.GetLevelFromEvent(old);
-        else if (old.StoredDataType == EventDataType.Score)
-        {
-            score = dataContext.Database.GetScoreFromEvent(old);
-            level = score?.Level;
-        }
-        else if (old.StoredDataType == EventDataType.Photo)
-        {
-            photo = dataContext.Database.GetPhotoFromEvent(old);
-            level = photo?.Level;
-        }
+        GameUser? user = old.ObjectUser;
+        GameLevel? level = old.ObjectLevel ?? old.ObjectScore?.Level ?? old.ObjectPhoto?.Level;
+        GameScore? score = old.ObjectScore;
+        GamePhoto? photo = old.ObjectPhoto;
 
         switch (old.EventType)
         {

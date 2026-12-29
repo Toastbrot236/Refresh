@@ -42,10 +42,10 @@ public class DatabaseActivityPage
     private List<DatabaseActivityUserGroup>? UserEventGroups = [];
     private List<DatabaseActivityLevelGroup>? LevelEventGroups = [];
 
-    public readonly List<GameUser> Users = [];
-    public readonly List<GameLevel> Levels = [];
-    public readonly List<GameScore> Scores = [];
-    public readonly List<GamePhoto> Photos = [];
+    public List<GameUser> Users = [];
+    public List<GameLevel> Levels = [];
+    public List<GameScore> Scores = [];
+    public List<GamePhoto> Photos = [];
 
     #region Generation
 
@@ -54,29 +54,29 @@ public class DatabaseActivityPage
         // Users
         this.Users.AddRange(events
             .Select(e => e.User)
-            .DistinctBy(e => e.UserId));
+            .DistinctBy(u => u.UserId));
 
-        this.Users.AddRange(events.Where(e => e.StoredDataType == EventDataType.User)
-            .DistinctBy(e => e.StoredObjectId)
-            .Select(e => database.GetUserFromEvent(e)!));
+        this.Users.AddRange(events
+            .Where(e => e.ObjectUser != null)
+            .Select(e => e.ObjectUser!)
+            .DistinctBy(u => u.UserId));
+        
+         // Technically, we might still include duplicate users if a user appears both as an actor and an object somewhere in the list. Whatever.
 
         // Photos
         this.Photos.AddRange(events
-            .Where(e => e.StoredDataType == EventDataType.Photo)
-            .DistinctBy(e => e.StoredSequentialId)
-            .Select(e => database.GetPhotoFromEvent(e)!));
+            .Where(e => e.ObjectPhoto != null)
+            .Select(e => e.ObjectPhoto!));
         
         // Scores
         this.Scores.AddRange(events
-            .Where(e => e.StoredDataType == EventDataType.Score)
-            .DistinctBy(e => e.StoredObjectId)
-            .Select(e => database.GetScoreFromEvent(e)!));
+            .Where(e => e.ObjectScore != null)
+            .Select(e => e.ObjectScore!));
         
         // Levels
         this.Levels.AddRange(events
-            .Where(e => e.StoredDataType == EventDataType.Level)
-            .DistinctBy(e => e.StoredSequentialId)
-            .Select(e => database.GetLevelFromEvent(e)!));
+            .Where(e => e.ObjectLevel != null)
+            .Select(e => e.ObjectLevel!));
         
         // Levels (from photos)
         foreach (GamePhoto photo in this.Photos)
@@ -84,7 +84,7 @@ public class DatabaseActivityPage
             if(photo.Level == null)
                 continue;
 
-            if(this.Levels.Contains(photo.Level))
+            if(this.Levels.Any(l => l.LevelId == photo.LevelId))
                continue;
             
             this.Levels.Add(photo.Level);
@@ -122,7 +122,7 @@ public class DatabaseActivityPage
     {
         foreach (Event @event in events.Where(e => e.StoredDataType == EventDataType.User))
         {
-            GameUser user = this.Users.First(u => u.UserId == @event.StoredObjectId);
+            GameUser user = this.Users.First(u => u.UserId == @event.ObjectUserId);
             
             DatabaseActivityUserGroup group = GetOrCreateUserUserGroup(@event, user, @event.User);
             group.Events.Add(@event);
@@ -133,15 +133,21 @@ public class DatabaseActivityPage
     {
         foreach (Event @event in events.Where(e => e.StoredDataType is EventDataType.Level or EventDataType.Photo))
         {
-            int levelId = @event.StoredSequentialId!.Value;
+            int levelId = 0;
+            GameLevel? level = null;
 
-            if (@event.StoredDataType == EventDataType.Photo)
+            if (@event.ObjectPhoto != null)
             {
-                GamePhoto photo = this.Photos.First(p => p.PhotoId == @event.StoredSequentialId);
+                GamePhoto photo = @event.ObjectPhoto;
                 levelId = photo.LevelId ?? 0;
+                level = photo.Level;
+            }
+            else if (@event.ObjectLevel != null)
+            {
+                levelId = @event.ObjectLevelId!.Value;
+                level = @event.ObjectLevel;
             }
 
-            GameLevel? level = this.Levels.FirstOrDefault(l => l.LevelId == levelId);
             if (level == null)
             {
                 DatabaseActivityUserGroup userGroup = GetOrCreateUserGroup(@event);
@@ -157,9 +163,9 @@ public class DatabaseActivityPage
 
     private void GenerateScoreGroups(IReadOnlyCollection<Event> events)
     {
-        foreach (Event @event in events.Where(e => e.EventType == EventType.LevelScore))
+        foreach (Event @event in events.Where(e => e.ObjectScore != null))
         {
-            GameScore score = this.Scores.First(u => u.ScoreId == @event.StoredObjectId);
+            GameScore score = @event.ObjectScore!;
             GameLevel level = score.Level;
 
             DatabaseActivityUserGroup group = GetOrCreateLevelUserGroup(@event, level);

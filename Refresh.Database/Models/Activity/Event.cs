@@ -1,6 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Xml.Serialization;
 using MongoDB.Bson;
+using Refresh.Database.Models.Levels;
+using Refresh.Database.Models.Levels.Scores;
+using Refresh.Database.Models.Photos;
 using Refresh.Database.Models.Users;
 
 namespace Refresh.Database.Models.Activity;
@@ -41,14 +44,18 @@ public partial class Event
     /// The type of data that this event is referencing.
     /// </summary>
     public EventDataType StoredDataType { get; set; }
-    
-    /// <summary>
-    /// The sequential ID of the object this event is referencing. If null, use <see cref="StoredObjectId"/>.
-    /// </summary>
-    public int? StoredSequentialId { get; set; }
-    
-    /// <summary>
-    /// The ObjectId of the object this event is referencing. If null, use <see cref="StoredSequentialId"/>.
-    /// </summary>
-    public ObjectId? StoredObjectId { get; set; }
+
+    #nullable enable
+
+    public int? ObjectLevelId { get; set; }
+    public GameLevel? ObjectLevel { get; set; }
+
+    public ObjectId? ObjectUserId { get; set; }
+    public GameUser? ObjectUser { get; set; }
+
+    public int? ObjectPhotoId { get; set; }
+    public GamePhoto? ObjectPhoto { get; set; }
+
+    public ObjectId? ObjectScoreId { get; set; }
+    public GameScore? ObjectScore { get; set; }
 }

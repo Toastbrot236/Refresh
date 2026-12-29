@@ -249,10 +249,7 @@ public partial class GameDatabaseContext // Levels
         
         this.Write(() =>
         {
-            IQueryable<Event> levelEvents = this.Events
-                .Where(e => e.StoredDataType == EventDataType.Level && e.StoredSequentialId == level.LevelId);
-            
-            this.Events.RemoveRange(levelEvents);
+            this.Events.RemoveRange(e => e.ObjectLevelId != null && e.ObjectLevelId == level.LevelId);
 
             this.FavouriteLevelRelations.RemoveRange(r => r.Level == level);
             this.PlayLevelRelations.RemoveRange(r => r.Level == level);
@@ -275,9 +272,7 @@ public partial class GameDatabaseContext // Levels
             
             foreach (GameScore score in scores)
             {
-                IQueryable<Event> scoreEvents = this.Events
-                    .Where(e => e.StoredDataType == EventDataType.Score && e.StoredObjectId == score.ScoreId);
-                this.Events.RemoveRange(scoreEvents);
+                this.Events.RemoveRange(e => e.ObjectScoreId != null && e.ObjectScoreId == score.ScoreId);
             }
             
             this.GameScores.RemoveRange(scores);
