@@ -8,7 +8,7 @@ namespace Refresh.Database.Migrations;
 [DbContext(typeof(GameDatabaseContext))]
 partial class GameDatabaseContextModelSnapshot : ModelSnapshot
 {
-    public override string LastMigrationId => "20261225142541_UpgradeToEF11";
+    public override string LastMigrationId => "20261229171342_OptimizeEventQueries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -50,14 +50,17 @@ partial class GameDatabaseContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsPrivate")
                     .HasColumnType("boolean");
 
-                b.Property<int>("StoredDataType")
+                b.Property<int?>("ObjectLevelId")
                     .HasColumnType("integer");
 
-                b.Property<string>("StoredObjectId")
+                b.Property<int?>("ObjectPhotoId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ObjectScoreId")
                     .HasColumnType("text");
 
-                b.Property<int?>("StoredSequentialId")
-                    .HasColumnType("integer");
+                b.Property<string>("ObjectUserId")
+                    .HasColumnType("text");
 
                 b.Property<DateTimeOffset>("Timestamp")
                     .HasColumnType("timestamp with time zone");
@@ -67,6 +70,14 @@ partial class GameDatabaseContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.HasKey("EventId");
+
+                b.HasIndex("ObjectLevelId");
+
+                b.HasIndex("ObjectPhotoId");
+
+                b.HasIndex("ObjectScoreId");
+
+                b.HasIndex("ObjectUserId");
 
                 b.HasIndex("Timestamp");
 
@@ -1918,11 +1929,35 @@ partial class GameDatabaseContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Refresh.Database.Models.Activity.Event", b =>
             {
+                b.HasOne("Refresh.Database.Models.Levels.GameLevel", "ObjectLevel")
+                    .WithMany()
+                    .HasForeignKey("ObjectLevelId");
+
+                b.HasOne("Refresh.Database.Models.Photos.GamePhoto", "ObjectPhoto")
+                    .WithMany()
+                    .HasForeignKey("ObjectPhotoId");
+
+                b.HasOne("Refresh.Database.Models.Levels.Scores.GameScore", "ObjectScore")
+                    .WithMany()
+                    .HasForeignKey("ObjectScoreId");
+
+                b.HasOne("Refresh.Database.Models.Users.GameUser", "ObjectUser")
+                    .WithMany()
+                    .HasForeignKey("ObjectUserId");
+
                 b.HasOne("Refresh.Database.Models.Users.GameUser", "User")
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("ObjectLevel");
+
+                b.Navigation("ObjectPhoto");
+
+                b.Navigation("ObjectScore");
+
+                b.Navigation("ObjectUser");
 
                 b.Navigation("User");
             });
